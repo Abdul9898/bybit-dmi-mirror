@@ -1,0 +1,19 @@
+{
+  "name": "Bybit DMI Mirror",
+  "short_name": "DMI Mirror",
+  "description": "Live Bybit V5 Linear Futures DMI (+DI / -DI only, zero ADX) across every timeframe from 1h to 1w.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

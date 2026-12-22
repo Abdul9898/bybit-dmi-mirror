@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="DMI Mirror" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>Bybit DMI Mirror — Android (+DI/−DI · NO ADX)</title>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #141a23;
+      --surface-2: #1c2430;
+      --border: #283242;
+      --border-soft: #1f2835;
+      --fg: #eef2f7;
+      --muted: #8b98aa;
+      --accent: #38bdf8;
+      --accent-fg: #071018;
+      --bull: #22c57e;
+      --bear: #ef4b5e;
+      --warn: #f5a623;
+    }
+    [data-theme="light"] {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #eef1f5;
+      --border: #d2d9e2;
+      --border-soft: #e3e8ee;
+      --fg: #131922;
+      --muted: #5f6c7d;
+      --accent: #0284c7;
+      --accent-fg: #ffffff;
+      --bull: #15803d;
+      --bear: #dc2626;
+      --warn: #b45309;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-size: 13px; line-height: 1.4;
+      overscroll-behavior-y: contain;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .bull { color: var(--bull); }
+    .bear { color: var(--bear); }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    /* Layout with bottom mobile nav clearance */
+    .app { max-width: 960px; margin: 0 auto; padding: 10px 10px calc(76px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+
+    /* Header */
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px 8px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .logo { width: 32px; height: 32px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; }
+    .h-actions { display: flex; align-items: center; gap: 6px; }
+    .status-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-family: ui-monospace, monospace; font-weight: 600; padding: 5px 8px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+    .dot.live { background: var(--bull); }
+    .dot.err { background: var(--bear); }
+    .icon-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-size: 14px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+
+    /* Notice / Offline Banner */
+    .banner { padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--warn); display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+    .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 36px; }
+    .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
+    /* Pair Pills */
+    .pair-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .pair-row::-webkit-scrollbar { display: none; }
+    .pair-pill { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; min-height: 38px; }
+    .pair-pill.active { border-color: var(--accent); color: var(--fg); }
+    .pdot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+    .pdot.bull { background: var(--bull); }
+    .pdot.bear { background: var(--bear); }
+
+    /* Cards */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 11px; }
+
+    /* Active Ticker & Alignment */
+    .ticker-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .ticker-sym { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 700; }
+    .ticker-price { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 700; }
+    .ticker-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; }
+    .ticker-meta strong { color: var(--fg); }
+    .align-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
+    .align-badge { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); }
+    .align-badge.bull { border-color: var(--bull); color: var(--bull); }
+    .align-badge.bear { border-color: var(--bear); color: var(--bear); }
+    .gauge { flex: 1; display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; height: 6px; }
+    .gseg { border-radius: 2px; background: var(--border); }
+    .gseg.bull { background: var(--bull); }
+    .gseg.bear { background: var(--bear); }
+
+    /* TF Strip */
+    .tf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+    @media (min-width: 680px) { .tf-grid { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+    .tf-btn { text-align: left; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--fg); cursor: pointer; }
+    .tf-btn.active { border-color: var(--accent); }
+    .tf-line { display: flex; justify-content: space-between; align-items: center; font-family: ui-monospace, monospace; font-size: 11px; }
+    .tf-bar { margin-top: 4px; height: 4px; border-radius: 99px; background: var(--surface); display: flex; overflow: hidden; }
+    .tf-bar .h { width: 50%; display: flex; }
+    .tf-bar .h.r { justify-content: flex-end; }
+    .tf-bar .c { width: 1px; background: var(--border); }
+    .tf-bar .f { height: 100%; }
+    .tf-bar .f.bull { background: var(--bull); }
+    .tf-bar .f.bear { background: var(--bear); }
+
+    /* Chart Card */
+    .chart-card { padding: 0; overflow: hidden; }
+    .chart-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border-soft); flex-wrap: wrap; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+    .seg button { border: 0; background: var(--surface-2); color: var(--muted); padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .seg button + button { border-left: 1px solid var(--border); }
+    .seg button.active { background: var(--accent); color: var(--accent-fg); }
+    .readout { font-family: ui-monospace, monospace; font-size: 11px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .canvas-box { padding: 6px 6px 4px; }
+    .canvas-lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; padding: 0 4px 3px; }
+    .cv-price { width: 100%; height: 210px; }
+    .cv-dmi { width: 100%; height: 215px; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .sep { height: 1px; background: var(--border-soft); margin: 0 8px; }
+
+    /* Signal Snapshot */
+    .bal-track { height: 10px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); display: flex; overflow: hidden; margin: 6px 0; }
+    .bal-track .h { width: 50%; display: flex; }
+    .bal-track .h.r { justify-content: flex-end; }
+    .bal-track .c { width: 1px; background: var(--border); }
+    .bal-track .f.bull { background: var(--bull); height: 100%; }
+    .bal-track .f.bear { background: var(--bear); height: 100%; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .stat-k { font-size: 11px; color: var(--muted); }
+    .stat-v { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; margin-top: 1px; }
+
+    /* 9-TF Stack */
+    .stack-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 600px) { .stack-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 860px) { .stack-grid { grid-template-columns: repeat(3, 1fr); } }
+    .stack-cv { width: 100%; height: 92px; margin: 6px 0; }
+
+    /* Scanner Table */
+    .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 680px; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+    th { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); text-align: left; }
+    .num { text-align: right; font-family: ui-monospace, monospace; }
+    .ctr { text-align: center; }
+    .sticky { position: sticky; left: 0; background: var(--surface); z-index: 2; font-family: ui-monospace, monospace; font-weight: 700; }
+    .cell-b { width: 100%; border: 0; border-radius: 5px; padding: 6px 4px; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; cursor: pointer; background: transparent; color: var(--muted); }
+    .cell-b.bull { background: rgba(34, 197, 126, 0.16); color: var(--bull); }
+    .cell-b.bear { background: rgba(239, 75, 94, 0.16); color: var(--bear); }
+    .cell-b.fresh { outline: 1px solid currentColor; }
+
+    /* Add Symbol Row */
+    .add-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .add-row input, select {
+      background: var(--surface-2); color: var(--fg);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 13px; font-family: ui-monospace, monospace;
+      min-height: 38px;
+    }
+    .add-row input { flex: 1; min-width: 0; }
+
+    /* Bottom Navigation Bar (Android App Feel) */
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+      gap: 4px;
+    }
+    .nav-btn {
+      border: 0; background: transparent; color: var(--muted);
+      border-radius: 8px; padding: 6px 4px;
+      font-size: 11px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      cursor: pointer; min-height: 46px; justify-content: center;
+    }
+    .nav-btn.active { color: var(--accent); background: var(--surface-2); }
+    .nav-ico { font-size: 16px; line-height: 1; }
+
+    /* Settings Sheet */
+    .modal-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.55); display: flex; align-items: flex-end; justify-content: center; }
+    .sheet { width: 100%; max-width: 520px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px 16px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    .field input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .alert-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); margin-bottom: 6px; cursor: pointer; }
+    .alert-item:active { border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="12" x2="21" y2="12" stroke="var(--muted)" stroke-dasharray="2 2" stroke-width="1.25" />
+            <path d="M3 12 L8 6 L13 9 L18 4 L21 7" stroke="var(--bull)" />
+            <path d="M3 12 L8 18 L13 15 L18 20 L21 17" stroke="var(--bear)" />
+          </svg>
+        </div>
+        <div>
+          <h1>Bybit DMI Mirror</h1>
+          <div class="sub">LINEAR USDT · NO ADX · 1h→1w</div>
+        </div>
+      </div>
+      <div class="h-actions">
+        <span class="status-pill"><span id="stDot" class="dot"></span><span id="stText">CONNECTING</span></span>
+        <button id="openSettingsBtn" class="icon-btn" type="button" aria-label="Settings">⚙</button>
+        <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle theme">◐</button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner hidden">
+      <div id="bannerMsg">Could not reach Bybit V5 API from this browser context.</div>
+      <div class="banner-actions">
+        <button id="retryLiveBtn" class="btn btn-primary" type="button">Retry Bybit Live</button>
+        <button id="startDemoBtn" class="btn" type="button">Preview Offline Demo</button>
+      </div>
+    </div>
+
+    <div id="pairRow" class="pair-row"></div>
+
+    <!-- Active Ticker + 9-TF Alignment -->
+    <section id="mtfCard" class="card">
+      <div class="ticker-top">
+        <span id="tSym" class="ticker-sym">BTCUSDT</span>
+        <span id="tPrice" class="ticker-price">—</span>
+      </div>
+      <div class="ticker-meta">
+        <span>24h <strong id="tChg">—</strong></span>
+        <span>Funding <strong id="tFund">—</strong></span>
+        <span>OI <strong id="tOI">—</strong></span>
+        <span>Vol <strong id="tVol">—</strong></span>
+      </div>
+      <div class="align-row">
+        <span id="alignBadge" class="align-badge">—</span>
+        <div id="gauge" class="gauge"></div>
+        <span id="ratioLbl" class="mono muted" style="font-size:11px;">0L/0S</span>
+      </div>
+      <div id="tfGrid" class="tf-grid"></div>
+    </section>
+
+    <!-- TAB 1: CHART -->
+    <main id="tab-chart" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="card chart-card">
+        <div class="chart-bar">
+          <div class="seg">
+            <button id="modeMirror" class="active" type="button">Mirror (±DI)</button>
+            <button id="modeOverlay" type="button">Overlay</button>
+          </div>
+          <div id="readout" class="readout"></div>
+        </div>
+        <div class="canvas-box">
+          <div class="canvas-lbl"><span id="pLbl">PRICE · OHLC</span><span>▲L ▼S</span></div>
+          <div class="cv-price"><canvas id="priceCv"></canvas></div>
+        </div>
+        <div class="sep"></div>
+        <div class="canvas-box">
+          <div class="canvas-lbl"><span id="dLbl">DMI MIRROR · NO ADX</span><span class="bull">+DI</span> <span class="bear">−DI</span></div>
+          <div class="cv-dmi"><canvas id="dmiCv"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong id="snapDir" class="mono" style="font-size:16px;">—</strong>
+          <span id="snapMeta" class="mono muted" style="font-size:11px;">—</span>
+        </div>
+        <div class="bal-track">
+          <div class="h r"><div id="balMinus" class="f bear" style="width:0%"></div></div>
+          <div class="c"></div>
+          <div class="h"><div id="balPlus" class="f bull" style="width:0%"></div></div>
+        </div>
+        <div class="stats">
+          <div><div class="stat-k">+DI / −DI</div><div id="stDI" class="stat-v">—</div></div>
+          <div><div class="stat-k">Net Spread</div><div id="stSpread" class="stat-v">—</div></div>
+          <div><div class="stat-k">Last Flip</div><div id="stFlip" class="stat-v">—</div></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 2: 9-TF STACK -->
+    <section id="tab-stack" class="hidden">
+      <div id="stackGrid" class="stack-grid"></div>
+    </section>
+
+    <!-- TAB 3: SCANNER -->
+    <section id="tab-scanner" class="hidden">
+      <div class="card">
+        <form id="addForm" class="add-row">
+          <input id="addInput" type="text" list="perpList" placeholder="Add Bybit perp (e.g. SUIUSDT)" />
+          <datalist id="perpList"></datalist>
+          <button class="btn btn-primary" type="submit">+ Add</button>
+        </form>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th class="sticky">Pair</th>
+                <th class="num">Price</th>
+                <th class="num">Fund</th>
+                <th class="ctr">1h</th><th class="ctr">2h</th><th class="ctr">4h</th>
+                <th class="ctr">6h</th><th class="ctr">8h*</th><th class="ctr">12h</th>
+                <th class="ctr">1d</th><th class="ctr">3d*</th><th class="ctr">1w</th>
+                <th class="num">Align</th>
+              </tr>
+            </thead>
+            <tbody id="scanBody"></tbody>
+          </table>
+        </div>
+        <div class="muted" style="font-size:11px;margin-top:8px;">* 8h derived from 4h · 3d derived from 1d · ★ fresh flip (≤2b) · ⇄ opposite DI slope</div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FLIPS / SIGNALS -->
+    <section id="tab-alerts" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong class="mono">Recent Crossovers (1h→1w)</strong>
+          <select id="alertTfSel"><option value="all">All TF</option></select>
+        </div>
+        <div id="alertsList"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Android Bottom Nav -->
+  <nav class="bottom-nav" aria-label="Primary navigation">
+    <button class="nav-btn active" data-tab="chart" type="button"><span class="nav-ico">📈</span><span>Chart</span></button>
+    <button class="nav-btn" data-tab="stack" type="button"><span class="nav-ico">▤</span><span>9-TF</span></button>
+    <button class="nav-btn" data-tab="scanner" type="button"><span class="nav-ico">▦</span><span>Scan</span></button>
+    <button class="nav-btn" data-tab="alerts" type="button"><span class="nav-ico">⚡</span><span>Flips</span></button>
+  </nav>
+
+  <!-- Settings Bottom Sheet -->
+  <div id="settingsModal" class="modal-bg hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <span>DMI Mirror Settings</span>
+        <button id="closeSettingsBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="field">
+        <div style="display:flex;justify-content:space-between;"><span>DMI Length (Wilder, NO ADX)</span><strong id="lenVal" class="mono">14</strong></div>
+        <input id="lenInput" type="range" min="5" max="30" step="1" value="14" />
+      </div>
+      <div class="field">
+        <span>Minimum Spread Filter (Δ)</span>
+        <select id="thSel">
+          <option value="0">0.0 (Pure Cross)</option>
+          <option value="1">1.0</option>
+          <option value="2">2.0</option>
+          <option value="4">4.0</option>
+          <option value="6">6.0</option>
+        </select>
+      </div>
+      <div class="field">
+        <span>Signal Rule</span>
+        <select id="ruleSel">
+          <option value="cross">Pure DI Cross</option>
+          <option value="mirror_sync">Mirror Sync (Opposite Slope)</option>
+        </select>
+      </div>
+      <div class="field">
+        <span>Visible Bars</span>
+        <select id="barsSel">
+          <option value="50">50 bars</option>
+          <option value="80" selected>80 bars</option>
+          <option value="120">120 bars</option>
+        </select>
+      </div>
+      <button id="doneSettingsBtn" class="btn btn-primary" type="button">Apply</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const HOUR_MS = 3600000;
+  const WEEK_OFFSET = 3 * 24 * HOUR_MS;
+  const REST_ENDPOINTS = ['https://api.bybit.com', 'https://api.bytick.com'];
+  const WS_URL = 'wss://stream.bybit.com/v5/public/linear';
+
+  const TIMEFRAMES = [
+    { key: '1h',  hours: 1,   interval: '60',  source: 'native' },
+    { key: '2h',  hours: 2,   interval: '120', source: 'native' },
+    { key: '4h',  hours: 4,   interval: '240', source: 'native' },
+    { key: '6h',  hours: 6,   interval: '360', source: 'native' },
+    { key: '8h',  hours: 8,   interval: null,  source: 'derived', parent: '4h' },
+    { key: '12h', hours: 12,  interval: '720', source: 'native' },
+    { key: '1d',  hours: 24,  interval: 'D',   source: 'native' },
+    { key: '3d',  hours: 72,  interval: null,  source: 'derived', parent: '1d' },
+    { key: '1w',  hours: 168, interval: 'W',   source: 'native' }
+  ];
+  const NATIVE = TIMEFRAMES.filter(t => t.source === 'native');
+  const INT_TO_TF = new Map(NATIVE.map(t => [t.interval, t.key]));
+
+  const DEFAULT_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT'];
+  const savedSyms = JSON.parse(localStorage.getItem('dmi_bybit_syms') || 'null');
+  const state = {
+    mode: 'connecting', // 'live' | 'demo' | 'offline' | 'connecting'
+    restBase: REST_ENDPOINTS[0],
+    symbols: Array.isArray(savedSyms) && savedSyms.length ? savedSyms : [...DEFAULT_SYMBOLS],
+    symbol: null,
+    tf: '4h',
+    tab: 'chart',
+    chartMode: 'mirror',
+    dmiLen: Number(localStorage.getItem('dmi_len') || 14),
+    threshold: Number(localStorage.getItem('dmi_th') || 0),
+    rule: localStorage.getItem('dmi_rule') || 'cross',
+    barsCount: 80,
+    hoverIdx: -1,
+    alertTf: 'all',
+    wsConnected: false
+  };
+  state.symbol = state.symbols[0];
+
+  const store = new Map(); // symbol -> { bars: {}, dmi: {}, align: {}, ticker: {} }
+  let allPerpSymbols = [];
+  let alerts = [];
+  let ws = null;
+  let pingTimer = null;
+  let tickerTimer = null;
+  let demoTimer = null;
+
+  // ── Helpers ──
+  const decFor = p => p >= 1000 ? 1 : p >= 10 ? 2 : p >= 1 ? 4 : p >= 0.01 ? 5 : 7;
+  const fmtP = v => Number.isFinite(v) && v > 0 ? v.toLocaleString('en-US', { minimumFractionDigits: decFor(v), maximumFractionDigits: decFor(v) }) : '—';
+  const fmtUsd = v => !Number.isFinite(v) || v <= 0 ? '—' : v >= 1e9 ? `$${(v/1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v/1e6).toFixed(1)}M` : `$${(v/1e3).toFixed(0)}K`;
+  const fmtFund = r => Number.isFinite(r) ? `${r >= 0 ? '+' : ''}${(r * 100).toFixed(4)}%` : '—';
+  const fmtS = (v, d = 1) => Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${v.toFixed(d)}` : '—';
+  const fmtT = (ts, tf) => {
+    const d = new Date(ts);
+    const md = `${String(d.getUTCMonth()+1).padStart(2,'0')}/${String(d.getUTCDate()).padStart(2,'0')}`;
+    return tf === '1d' || tf === '3d' || tf === '1w' ? md : `${md} ${String(d.getUTCHours()).padStart(2,'0')}:00`;
+  };
+
+  function bucketStart(ts, hours) {
+    const ms = hours * HOUR_MS;
+    return hours === 168 ? Math.floor((ts + WEEK_OFFSET) / ms) * ms - WEEK_OFFSET : Math.floor(ts / ms) * ms;
+  }
+
+  function resampleOHLCV(bars, hours, maxBars = 180) {
+    const out = [];
+    let cur = null;
+    for (const b of bars) {
+      const bt = bucketStart(b.t, hours);
+      if (!cur || cur.t !== bt) {
+        if (cur) out.push(cur);
+        cur = { t: bt, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, confirm: b.confirm };
+      } else {
+        if (b.h > cur.h) cur.h = b.h;
+        if (b.l < cur.l) cur.l = b.l;
+        cur.c = b.c; cur.v += b.v; cur.confirm = b.confirm;
+      }
+    }
+    if (cur) out.push(cur);
+    return out.slice(-maxBars);
+  }
+
+  // Strict Wilder's DMI (+DI / -DI ONLY — ZERO ADX)
+  function calcDMI(bars) {
+    const len = state.dmiLen, th = state.threshold, rule = state.rule;
+    const n = bars.length;
+    const plusDI = new Array(n).fill(null);
+    const minusDI = new Array(n).fill(null);
+    const spread = new Array(n).fill(null);
+    const flip = new Array(n).fill(0);
+    const sync = new Array(n).fill(false);
+    const flips = [];
+    if (n <= len) return { plusDI, minusDI, spread, flip, sync, flips, dir: 0, p: 0, m: 0, sp: 0, ps: 0, ms: 0, bsf: 999, isSync: false, lastFlipDir: 0 };
+
+    let smTR = 0, smPDM = 0, smMDM = 0;
+    for (let i = 1; i < n; i++) {
+      const h = bars[i].h, l = bars[i].l, pH = bars[i-1].h, pL = bars[i-1].l, pC = bars[i-1].c;
+      const tr = Math.max(h - l, Math.abs(h - pC), Math.abs(l - pC));
+      const up = h - pH, dn = pL - l;
+      const pdm = up > dn && up > 0 ? up : 0;
+      const mdm = dn > up && dn > 0 ? dn : 0;
+      if (i <= len) { smTR += tr; smPDM += pdm; smMDM += mdm; }
+      else { smTR = smTR - smTR/len + tr; smPDM = smPDM - smPDM/len + pdm; smMDM = smMDM - smMDM/len + mdm; }
+      if (i >= len) {
+        const p = smTR > 0 ? (100 * smPDM) / smTR : 0;
+        const m = smTR > 0 ? (100 * smMDM) / smTR : 0;
+        plusDI[i] = p; minusDI[i] = m; spread[i] = p - m;
+      }
+    }
+
+    let lastFlipIdx = -1, lastFlipDir = 0;
+    for (let i = len + 1; i < n; i++) {
+      const dp = plusDI[i] - plusDI[i-1];
+      const dm = minusDI[i] - minusDI[i-1];
+      sync[i] = (dp > 0 && dm < 0) || (dp < 0 && dm > 0);
+      const bCross = spread[i-1] <= th && spread[i] > th;
+      const sCross = spread[i-1] >= -th && spread[i] < -th;
+      if (bCross && (rule === 'cross' || (dp > 0 && dm < 0))) {
+        flip[i] = 1; lastFlipIdx = i; lastFlipDir = 1;
+        flips.push({ t: bars[i].t, dir: 'LONG', plus: plusDI[i], minus: minusDI[i], spread: spread[i], price: bars[i].c, sync: sync[i] });
+      } else if (sCross && (rule === 'cross' || (dm > 0 && dp < 0))) {
+        flip[i] = -1; lastFlipIdx = i; lastFlipDir = -1;
+        flips.push({ t: bars[i].t, dir: 'SHORT', plus: plusDI[i], minus: minusDI[i], spread: spread[i], price: bars[i].c, sync: sync[i] });
+      }
+    }
+    const last = n - 1, prev = Math.max(len, last - 1);
+    const sp = spread[last] ?? 0;
+    return {
+      plusDI, minusDI, spread, flip, sync, flips,
+      dir: sp > th ? 1 : sp < -th ? -1 : 0,
+      p: plusDI[last] ?? 0, m: minusDI[last] ?? 0, sp,
+      ps: (plusDI[last] ?? 0) - (plusDI[prev] ?? 0),
+      ms: (minusDI[last] ?? 0) - (minusDI[prev] ?? 0),
+      bsf: lastFlipIdx >= 0 ? last - lastFlipIdx : 999,
+      isSync: sync[last],
+      lastFlipDir
+    };
+  }
+
+  function recomputeEntry(sym) {
+    const entry = store.get(sym);
+    if (!entry) return;
+    entry.bars['8h'] = resampleOHLCV(entry.bars['4h'] || [], 8, 160);
+    entry.bars['3d'] = resampleOHLCV(entry.bars['1d'] || [], 72, 140);
+    let bull = 0, bear = 0, fresh = 0;
+    for (const tf of TIMEFRAMES) {
+      const res = calcDMI(entry.bars[tf.key] || []);
+      entry.dmi[tf.key] = res;
+      if (res.dir === 1) bull++;
+      else if (res.dir === -1) bear++;
+      if (res.bsf <= 2) fresh++;
+    }
+    entry.align = { bull, bear, fresh, score: Math.max(bull, bear), bias: bull > bear ? 'LONG' : bear > bull ? 'SHORT' : 'MIXED' };
+  }
+
+  function rebuildAlerts() {
+    alerts = [];
+    for (const sym of state.symbols) {
+      const e = store.get(sym);
+      if (!e) continue;
+      for (const tf of TIMEFRAMES) {
+        const d = e.dmi[tf.key];
+        if (!d) continue;
+        for (const f of d.flips.slice(-4)) alerts.push({ symbol: sym, tf: tf.key, ...f });
+      }
+    }
+    alerts.sort((a, b) => b.t - a.t);
+    if (alerts.length > 80) alerts.length = 80;
+  }
+
+  // ── Bybit V5 Direct Browser Fetch + WS ──
+  async function bybitFetch(path) {
+    let lastErr = null;
+    for (const base of [state.restBase, ...REST_ENDPOINTS.filter(e => e !== state.restBase)]) {
+      try {
+        const res = await fetch(`${base}${path}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (json.retCode !== 0) throw new Error(json.retMsg || 'Bybit error');
+        state.restBase = base;
+        return json.result;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('Network error');
+  }
+
+  async function refreshTickers() {
+    const res = await bybitFetch('/v5/market/tickers?category=linear');
+    const list = (res.list || []).filter(t => t.symbol && t.symbol.endsWith('USDT'));
+    allPerpSymbols = list.sort((a, b) => Number(b.turnover24h || 0) - Number(a.turnover24h || 0)).slice(0, 80).map(t => t.symbol);
+    const dl = document.getElementById('perpList');
+    dl.innerHTML = allPerpSymbols.map(s => `<option value="${s}"></option>`).join('');
+    const map = new Map(list.map(t => [t.symbol, t]));
+    for (const sym of state.symbols) {
+      const e = store.get(sym);
+      const t = map.get(sym);
+      if (e && t) {
+        e.ticker = {
+          last: Number(t.lastPrice || 0),
+          chg: Number(t.price24hPcnt || 0) * 100,
+          fund: Number(t.fundingRate || 0),
+          oi: Number(t.openInterestValue || 0),
+          vol: Number(t.turnover24h || 0)
+        };
+      }
+    }
+  }
+
+  async function loadSymbolLive(sym) {
+    const entry = { symbol: sym, bars: {}, dmi: {}, align: { bull: 0, bear: 0, fresh: 0, score: 0, bias: 'MIXED' }, ticker: store.get(sym)?.ticker || null };
+    await Promise.all(NATIVE.map(async tf => {
+      const limit = tf.key === '4h' ? 320 : tf.key === '1d' ? 360 : 180;
+      const r = await bybitFetch(`/v5/market/kline?category=linear&symbol=${encodeURIComponent(sym)}&interval=${tf.interval}&limit=${limit}`);
+      const list = (r.list || []).map(row => ({
+        t: Number(row[0]), o: Number(row[1]), h: Number(row[2]), l: Number(row[3]), c: Number(row[4]), v: Number(row[5]), confirm: true
+      })).sort((a, b) => a.t - b.t);
+      if (list.length) list[list.length - 1].confirm = false;
+      entry.bars[tf.key] = list;
+    }));
+    store.set(sym, entry);
+    recomputeEntry(sym);
+  }
+
+  function connectBybitWS() {
+    if (ws) { try { ws.close(); } catch {} ws = null; }
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    try {
+      ws = new WebSocket(WS_URL);
+      ws.addEventListener('open', () => {
+        state.wsConnected = true;
+        const topics = [];
+        for (const sym of state.symbols) for (const tf of NATIVE) topics.push(`kline.${tf.interval}.${sym}`);
+        for (let i = 0; i < topics.length; i += 10) {
+          ws.send(JSON.stringify({ op: 'subscribe', args: topics.slice(i, i + 10) }));
+        }
+        pingTimer = setInterval(() => { if (ws?.readyState === 1) ws.send(JSON.stringify({ op: 'ping' })); }, 20000);
+        renderStatus();
+      });
+      ws.addEventListener('message', ev => {
+        const msg = JSON.parse(ev.data);
+        if (!msg.topic?.startsWith('kline.') || !Array.isArray(msg.data)) return;
+        const [, interval, sym] = msg.topic.split('.');
+        const tfKey = INT_TO_TF.get(interval);
+        const entry = store.get(sym);
+        if (!tfKey || !entry) return;
+        const arr = entry.bars[tfKey];
+        for (const k of msg.data) {
+          const bar = { t: Number(k.start), o: Number(k.open), h: Number(k.high), l: Number(k.low), c: Number(k.close), v: Number(k.volume), confirm: !!k.confirm };
+          const last = arr[arr.length - 1];
+          if (last && last.t === bar.t) arr[arr.length - 1] = bar;
+          else if (!last || bar.t > last.t) { if (last) last.confirm = true; arr.push(bar); if (arr.length > 400) arr.shift(); }
+          if (entry.ticker && tfKey === '1h') entry.ticker.last = bar.c;
+        }
+        recomputeEntry(sym);
+        rebuildAlerts();
+        renderAll();
+      });
+      ws.addEventListener('close', () => {
+        state.wsConnected = false;
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+        renderStatus();
+        if (state.mode === 'live') setTimeout(connectBybitWS, 3500);
+      });
+    } catch {
+      state.wsConnected = false;
+    }
+  }
+
+  async function bootLive() {
+    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    state.mode = 'connecting';
+    renderStatus();
+    try {
+      await refreshTickers();
+      for (const sym of state.symbols) await loadSymbolLive(sym);
+      await refreshTickers();
+      rebuildAlerts();
+      state.mode = 'live';
+      document.getElementById('banner').classList.add('hidden');
+      connectBybitWS();
+      if (tickerTimer) clearInterval(tickerTimer);
+      tickerTimer = setInterval(() => refreshTickers().then(renderAll).catch(() => {}), 20000);
+      renderAll();
+    } catch (err) {
+      state.mode = 'offline';
+      document.getElementById('bannerMsg').textContent = `Could not reach Bybit V5 directly (${err.message || 'blocked/offline'}). When opened directly in Chrome on Android, Bybit connects live.`;
+      document.getElementById('banner').classList.remove('hidden');
+      renderStatus();
+    }
+  }
+
+  // Optional offline demo fallback (only activated if user taps "Preview Offline Demo")
+  function startDemo() {
+    if (ws) { try { ws.close(); } catch {} ws = null; }
+    if (tickerTimer) { clearInterval(tickerTimer); tickerTimer = null; }
+    state.mode = 'demo';
+    document.getElementById('banner').classList.add('hidden');
+    const seeds = { BTCUSDT: 94200, ETHUSDT: 3320, SOLUSDT: 214.5, BNBUSDT: 682, XRPUSDT: 2.34, DOGEUSDT: 0.342 };
+    for (const sym of state.symbols) {
+      let p = seeds[sym] || 50;
+      const entry = { symbol: sym, bars: {}, dmi: {}, align: {}, ticker: { last: p, chg: (Math.random()-0.45)*8, fund: (Math.random()-0.35)*0.0004, oi: 2e8 + Math.random()*2e9, vol: 5e8 + Math.random()*3e9 } };
+      for (const tf of NATIVE) {
+        const len = tf.key === '4h' ? 220 : tf.key === '1d' ? 260 : 120;
+        const bars = [];
+        let cur = p * (0.85 + Math.random() * 0.25);
+        const now = Math.floor(Date.now() / (tf.hours * HOUR_MS)) * tf.hours * HOUR_MS;
+        let drift = (Math.random() - 0.48) * 0.004;
+        for (let i = 0; i < len; i++) {
+          if (i % 35 === 0) drift = (Math.random() - 0.5) * 0.008;
+          const o = cur, c = o * (1 + drift + (Math.random() - 0.5) * 0.022);
+          bars.push({ t: now - (len - 1 - i) * tf.hours * HOUR_MS, o, h: Math.max(o,c)*1.008, l: Math.min(o,c)*0.992, c, v: 500 + Math.random()*900, confirm: i < len - 1 });
+          cur = c;
+        }
+        const scale = p / bars[bars.length - 1].c;
+        bars.forEach(b => { b.o *= scale; b.h *= scale; b.l *= scale; b.c *= scale; });
+        entry.bars[tf.key] = bars;
+      }
+      store.set(sym, entry);
+      recomputeEntry(sym);
+    }
+    rebuildAlerts();
+    renderAll();
+    demoTimer = setInterval(() => {
+      for (const sym of state.symbols) {
+        const e = store.get(sym); if (!e) continue;
+        const mult = 1 + (Math.random() - 0.5) * 0.005;
+        for (const tf of NATIVE) {
+          const b = e.bars[tf.key]?.at(-1);
+          if (b) { b.c *= mult; if (b.c > b.h) b.h = b.c; if (b.c < b.l) b.l = b.c; }
+        }
+        e.ticker.last *= mult;
+        recomputeEntry(sym);
+      }
+      rebuildAlerts();
+      renderAll();
+    }, 2000);
+  }
+
+  // ── Canvas Rendering ──
+  function colors() {
+    const cs = getComputedStyle(document.documentElement);
+    const p = k => cs.getPropertyValue(k).trim();
+    return { bg: p('--surface'), border: p('--border'), fg: p('--fg'), muted: p('--muted'), accent: p('--accent'), bull: p('--bull'), bear: p('--bear') };
+  }
+  function prep(idOrEl) {
+    const cv = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
+    const r = cv.getBoundingClientRect();
+    const w = Math.max(100, Math.floor(r.width)), h = Math.max(60, Math.floor(r.height));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  function drawCharts(entry) {
+    if (!entry) return;
+    const bars = entry.bars[state.tf] || [];
+    const d = entry.dmi[state.tf];
+    if (!bars.length || !d) return;
+    const c = colors();
+    const total = bars.length, count = Math.min(state.barsCount, total), start = total - count;
+    const padL = 6, padR = 64, padT = 10, padB = 18;
+
+    // Price canvas
+    const pc = prep('priceCv');
+    const pw = pc.w - padL - padR, ph = pc.h - padT - padB;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = start; i < total; i++) { lo = Math.min(lo, bars[i].l); hi = Math.max(hi, bars[i].h); }
+    const mg = (hi - lo) * 0.08 || 1; lo -= mg; hi += mg;
+    const xP = i => padL + ((i - start + 0.5) / count) * pw;
+    const yP = v => padT + ((hi - v) / (hi - lo)) * ph;
+
+    pc.ctx.font = '11px ui-monospace, monospace';
+    pc.ctx.textAlign = 'left'; pc.ctx.textBaseline = 'middle';
+    for (let s = 0; s <= 3; s++) {
+      const val = lo + ((hi - lo) * s) / 3, y = yP(val);
+      pc.ctx.strokeStyle = c.border; pc.ctx.lineWidth = 0.8;
+      pc.ctx.beginPath(); pc.ctx.moveTo(padL, y); pc.ctx.lineTo(pc.w - padR, y); pc.ctx.stroke();
+      pc.ctx.fillStyle = c.muted; pc.ctx.fillText(fmtP(val), pc.w - padR + 5, y);
+    }
+    const bw = Math.max(2, Math.min(9, (pw / count) * 0.62));
+    for (let i = start; i < total; i++) {
+      const b = bars[i], x = xP(i), col = b.c >= b.o ? c.bull : c.bear;
+      pc.ctx.strokeStyle = col; pc.ctx.lineWidth = 1;
+      pc.ctx.beginPath(); pc.ctx.moveTo(x, yP(b.h)); pc.ctx.lineTo(x, yP(b.l)); pc.ctx.stroke();
+      pc.ctx.fillStyle = col;
+      const yt = yP(Math.max(b.o, b.c)), yb = yP(Math.min(b.o, b.c));
+      pc.ctx.fillRect(x - bw/2, yt, bw, Math.max(1.5, yb - yt));
+      if (d.flip[i] === 1) {
+        pc.ctx.fillStyle = c.bull;
+        pc.ctx.beginPath(); const y = Math.min(pc.h - padB - 3, yP(b.l) + 8);
+        pc.ctx.moveTo(x, y - 5); pc.ctx.lineTo(x - 4, y + 3); pc.ctx.lineTo(x + 4, y + 3); pc.ctx.fill();
+      } else if (d.flip[i] === -1) {
+        pc.ctx.fillStyle = c.bear;
+        pc.ctx.beginPath(); const y = Math.max(padT + 3, yP(b.h) - 8);
+        pc.ctx.moveTo(x, y + 5); pc.ctx.lineTo(x - 4, y - 3); pc.ctx.lineTo(x + 4, y - 3); pc.ctx.fill();
+      }
+    }
+
+    // DMI Mirror / Overlay canvas
+    const dc = prep('dmiCv');
+    const dw = dc.w - padL - padR, dh = dc.h - padT - padB;
+    const isM = state.chartMode === 'mirror';
+    let maxDI = 45;
+    for (let i = start; i < total; i++) {
+      if (d.plusDI[i] > maxDI) maxDI = d.plusDI[i];
+      if (d.minusDI[i] > maxDI) maxDI = d.minusDI[i];
+    }
+    maxDI = Math.min(100, Math.ceil(maxDI / 10) * 10);
+    const xD = i => padL + ((i - start + 0.5) / count) * dw;
+    const yD = v => isM ? padT + ((maxDI - v) / (maxDI * 2)) * dh : padT + ((maxDI - v) / maxDI) * dh;
+
+    dc.ctx.font = '11px ui-monospace, monospace';
+    dc.ctx.textAlign = 'left'; dc.ctx.textBaseline = 'middle';
+    const lvs = isM ? [-maxDI, 0, maxDI] : [0, maxDI/2, maxDI];
+    for (const lv of lvs) {
+      const y = yD(lv);
+      dc.ctx.strokeStyle = lv === 0 ? c.muted : c.border; dc.ctx.lineWidth = lv === 0 ? 1.2 : 0.8;
+      dc.ctx.beginPath(); dc.ctx.moveTo(padL, y); dc.ctx.lineTo(dc.w - padR, y); dc.ctx.stroke();
+      dc.ctx.fillStyle = lv === 0 ? c.fg : c.muted;
+      dc.ctx.fillText(isM && lv > 0 ? `+${lv}` : String(lv), dc.w - padR + 5, y);
+    }
+
+    const zY = yD(0);
+    if (isM) {
+      const spW = Math.max(1.5, (dw / count) * 0.45);
+      for (let i = start; i < total; i++) {
+        const sp = d.spread[i]; if (sp == null) continue;
+        dc.ctx.fillStyle = sp >= 0 ? 'rgba(34,197,126,0.32)' : 'rgba(239,75,94,0.32)';
+        const y = yD(sp);
+        dc.ctx.fillRect(xD(i) - spW/2, Math.min(y, zY), spW, Math.abs(y - zY));
+      }
+    }
+    const line = (arr, sign, col, lw) => {
+      dc.ctx.beginPath(); let ok = false;
+      for (let i = start; i < total; i++) {
+        if (arr[i] == null) continue;
+        const x = xD(i), y = yD(sign * arr[i]);
+        if (!ok) { dc.ctx.moveTo(x, y); ok = true; } else dc.ctx.lineTo(x, y);
+      }
+      dc.ctx.strokeStyle = col; dc.ctx.lineWidth = lw; dc.ctx.stroke();
+    };
+    line(d.plusDI, 1, c.bull, 2);
+    line(d.minusDI, isM ? -1 : 1, c.bear, 2);
+    if (isM) line(d.spread, 1, c.accent, 1.4);
+
+    for (let i = start; i < total; i++) {
+      if (!d.flip[i]) continue;
+      dc.ctx.fillStyle = d.flip[i] === 1 ? c.bull : c.bear;
+      dc.ctx.beginPath(); dc.ctx.arc(xD(i), isM ? zY : yD((d.plusDI[i]+d.minusDI[i])/2), 4, 0, Math.PI*2); dc.ctx.fill();
+    }
+
+    const rIdx = state.hoverIdx >= start && state.hoverIdx < total ? state.hoverIdx : total - 1;
+    if (state.hoverIdx >= start && state.hoverIdx < total) {
+      [pc, dc].forEach(obj => {
+        obj.ctx.save(); obj.ctx.setLineDash([3,3]); obj.ctx.strokeStyle = c.muted;
+        obj.ctx.beginPath(); obj.ctx.moveTo(xP(rIdx), padT); obj.ctx.lineTo(xP(rIdx), obj.h - padB); obj.ctx.stroke();
+        obj.ctx.restore();
+      });
+    }
+    const rb = bars[rIdx];
+    document.getElementById('readout').innerHTML =
+      `<span class="muted">${fmtT(rb.t, state.tf)}</span>` +
+      `<span class="bull">+DI ${d.plusDI[rIdx]?.toFixed(1) ?? '—'}</span>` +
+      `<span class="bear">−DI ${d.minusDI[rIdx]?.toFixed(1) ?? '—'}</span>` +
+      `<span class="${(d.spread[rIdx]??0)>=0?'bull':'bear'}">Δ ${fmtS(d.spread[rIdx])}</span>`;
+  }
+
+  function drawMini(cv, d) {
+    const { ctx, w, h } = prep(cv);
+    const c = colors();
+    const n = d.plusDI.length, count = Math.min(44, n), start = n - count;
+    let maxDI = 40;
+    for (let i = start; i < n; i++) { maxDI = Math.max(maxDI, d.plusDI[i]||0, d.minusDI[i]||0); }
+    const x = i => 4 + ((i - start) / Math.max(1, count - 1)) * (w - 8);
+    const y = v => 6 + ((maxDI - v) / (maxDI * 2)) * (h - 12);
+    const z = y(0);
+    ctx.strokeStyle = c.border; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(4, z); ctx.lineTo(w - 4, z); ctx.stroke();
+    const ln = (arr, sign, col) => {
+      ctx.beginPath(); let ok = false;
+      for (let i = start; i < n; i++) {
+        if (arr[i] == null) continue;
+        if (!ok) { ctx.moveTo(x(i), y(sign * arr[i])); ok = true; } else ctx.lineTo(x(i), y(sign * arr[i]));
+      }
+      ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke();
+    };
+    ln(d.plusDI, 1, c.bull);
+    ln(d.minusDI, -1, c.bear);
+    for (let i = start; i < n; i++) {
+      if (!d.flip[i]) continue;
+      ctx.fillStyle = d.flip[i] === 1 ? c.bull : c.bear;
+      ctx.beginPath(); ctx.arc(x(i), z, 3, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  // ── UI Renderers ──
+  function renderStatus() {
+    const dot = document.getElementById('stDot'), txt = document.getElementById('stText');
+    if (state.mode === 'live') { dot.className = 'dot live'; txt.textContent = state.wsConnected ? 'BYBIT LIVE' : 'REST LIVE'; }
+    else if (state.mode === 'demo') { dot.className = 'dot'; txt.textContent = 'DEMO MODE'; }
+    else if (state.mode === 'offline') { dot.className = 'dot err'; txt.textContent = 'OFFLINE'; }
+    else { dot.className = 'dot'; txt.textContent = 'LOADING'; }
+  }
+
+  function renderAll() {
+    renderStatus();
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+    ['chart','stack','scanner','alerts'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', state.tab !== t));
+    document.getElementById('mtfCard').classList.toggle('hidden', state.tab === 'scanner' || state.tab === 'alerts');
+
+    // Pair pills
+    const pr = document.getElementById('pairRow');
+    pr.innerHTML = state.symbols.map(sym => {
+      const e = store.get(sym);
+      const cls = e?.align?.bias === 'LONG' ? 'bull' : e?.align?.bias === 'SHORT' ? 'bear' : '';
+      return `<button type="button" class="pair-pill ${sym===state.symbol?'active':''}" data-sym="${sym}"><span class="pdot ${cls}"></span>${sym.replace('USDT','')}<span class="muted mono">${e?.align?.score ?? '—'}/9</span></button>`;
+    }).join('');
+    pr.querySelectorAll('[data-sym]').forEach(b => b.onclick = () => { state.symbol = b.dataset.sym; state.hoverIdx = -1; renderAll(); });
+
+    const entry = store.get(state.symbol);
+    if (entry && (state.tab === 'chart' || state.tab === 'stack')) {
+      const t = entry.ticker || {};
+      document.getElementById('tSym').textContent = entry.symbol;
+      document.getElementById('tPrice').textContent = `$${fmtP(t.last || entry.bars['1h']?.at(-1)?.c)}`;
+      const cEl = document.getElementById('tChg');
+      cEl.textContent = Number.isFinite(t.chg) ? `${t.chg>=0?'+':''}${t.chg.toFixed(2)}%` : '—';
+      cEl.className = Number.isFinite(t.chg) ? (t.chg>=0?'bull':'bear') : '';
+      const fEl = document.getElementById('tFund');
+      fEl.textContent = fmtFund(t.fund); fEl.className = Number.isFinite(t.fund) ? (t.fund>=0?'bull':'bear') : '';
+      document.getElementById('tOI').textContent = fmtUsd(t.oi);
+      document.getElementById('tVol').textContent = fmtUsd(t.vol);
+
+      const al = entry.align;
+      const ab = document.getElementById('alignBadge');
+      ab.textContent = al.bias === 'LONG' ? `${al.bull}/9 LONG` : al.bias === 'SHORT' ? `${al.bear}/9 SHORT` : 'MIXED';
+      ab.className = `align-badge ${al.bias==='LONG'?'bull':al.bias==='SHORT'?'bear':''}`;
+      document.getElementById('ratioLbl').textContent = `${al.bull}L/${al.bear}S`;
+      document.getElementById('gauge').innerHTML = TIMEFRAMES.map(tf => {
+        const d = entry.dmi[tf.key];
+        return `<div class="gseg ${d?.dir===1?'bull':d?.dir===-1?'bear':''}"></div>`;
+      }).join('');
+
+      document.getElementById('tfGrid').innerHTML = TIMEFRAMES.map(tf => {
+        const d = entry.dmi[tf.key]; if (!d) return '';
+        const pct = Math.min(100, (Math.abs(d.sp)/40)*100);
+        return `
+          <button type="button" class="tf-btn ${tf.key===state.tf?'active':''}" data-tf="${tf.key}">
+            <div class="tf-line"><strong>${tf.key}${tf.source==='derived'?'*':''}</strong><span class="${d.dir===1?'bull':d.dir===-1?'bear':'muted'}">${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}${d.isSync?'⇄':''}</span></div>
+            <div class="tf-bar"><div class="h r">${d.dir===-1?`<div class="f bear" style="width:${pct}%"></div>`:''}</div><div class="c"></div><div class="h">${d.dir===1?`<div class="f bull" style="width:${pct}%"></div>`:''}</div></div>
+            <div class="tf-line muted" style="margin-top:3px;"><span>${d.p.toFixed(0)}/${d.m.toFixed(0)}</span><span>${d.bsf<999?d.bsf+'b':'—'}</span></div>
+          </button>`;
+      }).join('');
+      document.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { state.tf = b.dataset.tf; state.hoverIdx = -1; renderAll(); });
+    }
+
+    if (entry && state.tab === 'chart') {
+      const d = entry.dmi[state.tf];
+      document.getElementById('pLbl').textContent = `${entry.symbol} · ${state.tf.toUpperCase()}`;
+      document.getElementById('dLbl').textContent = state.chartMode === 'mirror' ? 'DMI MIRROR (±DI) · NO ADX' : 'DMI OVERLAY (0–100) · NO ADX';
+      document.getElementById('modeMirror').classList.toggle('active', state.chartMode === 'mirror');
+      document.getElementById('modeOverlay').classList.toggle('active', state.chartMode === 'overlay');
+      if (d) {
+        const sd = document.getElementById('snapDir');
+        sd.textContent = d.dir === 1 ? (d.bsf<=1?'▲ LONG FLIP':'LONG') : d.dir === -1 ? (d.bsf<=1?'▼ SHORT FLIP':'SHORT') : 'NEUTRAL';
+        sd.className = `mono ${d.dir===1?'bull':d.dir===-1?'bear':'muted'}`;
+        document.getElementById('snapMeta').textContent = `${d.isSync?'⇄ Mirror Sync':'Cross'} · DMI(${state.dmiLen})`;
+        const mx = Math.max(50, d.p, d.m);
+        document.getElementById('balPlus').style.width = `${(d.p/mx)*100}%`;
+        document.getElementById('balMinus').style.width = `${(d.m/mx)*100}%`;
+        document.getElementById('stDI').innerHTML = `<span class="bull">${d.p.toFixed(1)}</span> / <span class="bear">${d.m.toFixed(1)}</span>`;
+        document.getElementById('stSpread').innerHTML = `<span class="${d.sp>=0?'bull':'bear'}">${fmtS(d.sp, 1)}</span>`;
+        document.getElementById('stFlip').textContent = d.bsf < 999 ? `${d.lastFlipDir===1?'L':'S'} · ${d.bsf}b ago` : 'None';
+      }
+      requestAnimationFrame(() => drawCharts(entry));
+    }
+
+    if (entry && state.tab === 'stack') {
+      const sg = document.getElementById('stackGrid');
+      sg.innerHTML = TIMEFRAMES.map(tf => {
+        const d = entry.dmi[tf.key]; if (!d) return '';
+        return `<div class="card" data-stf="${tf.key}" style="cursor:pointer;">
+          <div class="tf-line"><strong style="font-size:13px;">${tf.key}${tf.source==='derived'?'*':''}</strong><span class="${d.dir===1?'bull':d.dir===-1?'bear':'muted'}"><strong>${d.bsf<=2?'★':''}${d.dir===1?'LONG':d.dir===-1?'SHORT':'FLAT'}</strong></span></div>
+          <div class="stack-cv"><canvas data-mcv="${tf.key}"></canvas></div>
+          <div class="tf-line mono"><span class="bull">+DI ${d.p.toFixed(1)}</span><span class="${d.sp>=0?'bull':'bear'}">Δ ${fmtS(d.sp)}</span><span class="bear">−DI ${d.m.toFixed(1)}</span></div>
+        </div>`;
+      }).join('');
+      sg.querySelectorAll('[data-mcv]').forEach(cv => drawMini(cv, entry.dmi[cv.dataset.mcv]));
+      sg.querySelectorAll('[data-stf]').forEach(el => el.onclick = () => { state.tf = el.dataset.stf; state.tab = 'chart'; renderAll(); });
+    }
+
+    if (state.tab === 'scanner') {
+      const rows = state.symbols.map(s => store.get(s)).filter(Boolean).sort((a,b) => b.align.score - a.align.score);
+      document.getElementById('scanBody').innerHTML = rows.map(e => `
+        <tr>
+          <td class="sticky">${e.symbol}</td>
+          <td class="num">$${fmtP(e.ticker?.last)}</td>
+          <td class="num ${Number.isFinite(e.ticker?.fund)?(e.ticker.fund>=0?'bull':'bear'):'muted'}">${fmtFund(e.ticker?.fund)}</td>
+          ${TIMEFRAMES.map(tf => {
+            const d = e.dmi[tf.key]; if (!d) return '<td class="ctr">—</td>';
+            return `<td class="ctr" style="padding:4px 2px;"><button class="cell-b ${d.dir===1?'bull':d.dir===-1?'bear':''} ${d.bsf<=2?'fresh':''}" data-os="${e.symbol}" data-ot="${tf.key}">${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}</button></td>`;
+          }).join('')}
+          <td class="num ${e.align.bias==='LONG'?'bull':e.align.bias==='SHORT'?'bear':'muted'}"><strong>${e.align.score}/9</strong></td>
+        </tr>`).join('');
+      document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { state.symbol = b.dataset.os; state.tf = b.dataset.ot; state.tab = 'chart'; renderAll(); });
+    }
+
+    if (state.tab === 'alerts') {
+      const tfSel = document.getElementById('alertTfSel');
+      if (tfSel.options.length <= 1) TIMEFRAMES.forEach(tf => { const o = document.createElement('option'); o.value = tf.key; o.textContent = tf.key; tfSel.appendChild(o); });
+      const list = alerts.filter(a => state.alertTf === 'all' || a.tf === state.alertTf);
+      document.getElementById('alertsList').innerHTML = list.length ? list.slice(0, 40).map(a => `
+        <div class="alert-item" data-as="${a.symbol}" data-at="${a.tf}">
+          <div><strong class="mono ${a.dir==='LONG'?'bull':'bear'}">${a.dir==='LONG'?'▲ LONG':'▼ SHORT'}</strong> <strong class="mono">${a.symbol}</strong> <span class="muted mono">${a.tf}</span></div>
+          <div class="mono muted" style="font-size:11px;">Δ ${fmtS(a.spread)} · ${fmtT(a.t, a.tf)}</div>
+        </div>`).join('') : '<div class="muted">No flips yet.</div>';
+      document.querySelectorAll('[data-as]').forEach(el => el.onclick = () => { state.symbol = el.dataset.as; state.tf = el.dataset.at; state.tab = 'chart'; renderAll(); });
+    }
+  }
+
+  // ── Events ──
+  document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; renderAll(); });
+  document.getElementById('modeMirror').onclick = () => { state.chartMode = 'mirror'; renderAll(); };
+  document.getElementById('modeOverlay').onclick = () => { state.chartMode = 'overlay'; renderAll(); };
+  document.getElementById('retryLiveBtn').onclick = () => bootLive();
+  document.getElementById('startDemoBtn').onclick = () => startDemo();
+  document.getElementById('alertTfSel').onchange = e => { state.alertTf = e.target.value; renderAll(); };
+
+  document.getElementById('themeBtn').onclick = () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('dmi_theme', next);
+    renderAll();
+  };
+
+  const modal = document.getElementById('settingsModal');
+  document.getElementById('openSettingsBtn').onclick = () => {
+    document.getElementById('lenInput').value = state.dmiLen;
+    document.getElementById('lenVal').textContent = state.dmiLen;
+    document.getElementById('thSel').value = String(state.threshold);
+    document.getElementById('ruleSel').value = state.rule;
+    document.getElementById('barsSel').value = String(state.barsCount);
+    modal.classList.remove('hidden');
+  };
+  document.getElementById('lenInput').oninput = e => { document.getElementById('lenVal').textContent = e.target.value; };
+  document.getElementById('closeSettingsBtn').onclick = () => modal.classList.add('hidden');
+  document.getElementById('doneSettingsBtn').onclick = () => {
+    state.dmiLen = Number(document.getElementById('lenInput').value);
+    state.threshold = Number(document.getElementById('thSel').value);
+    state.rule = document.getElementById('ruleSel').value;
+    state.barsCount = Number(document.getElementById('barsSel').value);
+    localStorage.setItem('dmi_len', state.dmiLen);
+    localStorage.setItem('dmi_th', state.threshold);
+    localStorage.setItem('dmi_rule', state.rule);
+    state.symbols.forEach(recomputeEntry);
+    rebuildAlerts();
+    modal.classList.add('hidden');
+    renderAll();
+  };
+
+  document.getElementById('addForm').onsubmit = async e => {
+    e.preventDefault();
+    const inp = document.getElementById('addInput');
+    const sym = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!sym || !sym.endsWith('USDT') || state.symbols.includes(sym)) return;
+    inp.disabled = true;
+    try {
+      if (state.mode === 'live') {
+        await loadSymbolLive(sym);
+        await refreshTickers();
+        state.symbols.push(sym);
+        localStorage.setItem('dmi_bybit_syms', JSON.stringify(state.symbols));
+        connectBybitWS();
+      } else {
+        state.symbols.push(sym);
+        startDemo();
+      }
+      inp.value = '';
+      state.symbol = sym;
+      rebuildAlerts();
+      renderAll();
+    } catch (err) {
+      alert(`Could not load ${sym}: ${err.message}`);
+    } finally { inp.disabled = false; }
+  };
+
+  const bindTouch = id => {
+    const cv = document.getElementById(id);
+    const mv = e => {
+      const entry = store.get(state.symbol);
+      const bars = entry?.bars[state.tf]; if (!bars?.length) return;
+      const r = cv.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const ratio = (cx - r.left - 6) / Math.max(1, r.width - 70);
+      const total = bars.length, count = Math.min(state.barsCount, total), start = total - count;
+      state.hoverIdx = ratio < 0 || ratio > 1 ? -1 : Math.min(total - 1, Math.max(start, start + Math.floor(ratio * count)));
+      drawCharts(entry);
+    };
+    cv.addEventListener('mousemove', mv);
+    cv.addEventListener('touchmove', mv, { passive: true });
+    cv.addEventListener('mouseleave', () => { state.hoverIdx = -1; drawCharts(store.get(state.symbol)); });
+  };
+  bindTouch('priceCv');
+  bindTouch('dmiCv');
+  window.addEventListener('resize', renderAll);
+
+  const savedTheme = localStorage.getItem('dmi_theme');
+  if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.setAttribute('data-theme', savedTheme);
+  renderAll();
+  bootLive();
+})();
+</script>
+</body>
+</html>

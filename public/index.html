@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bybit Linear DMI Mirror — +DI/−DI Only (1h → 1w)</title>
+  <meta name="description" content="Real-time Bybit V5 Linear Futures Directional Movement Index (+DI/−DI) mirror terminal with no ADX across every timeframe from 1h to 1w." />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="12" x2="21" y2="12" class="icon-axis" stroke-dasharray="2 2" stroke-width="1.25" />
+            <path d="M3 12 L8 6 L13 9 L18 4 L21 7" class="icon-bull" />
+            <path d="M3 12 L8 18 L13 15 L18 20 L21 17" class="icon-bear" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-row">
+            <h1>Bybit DMI Mirror</h1>
+            <span class="tag-mono">LINEAR USDT · NO ADX</span>
+          </div>
+          <p class="subtitle">Native Bybit V5 (1h · 2h · 4h · 6h · 12h · 1d · 1w) + derived UTC 8h &amp; 3d</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="connBadge" class="status-badge" title="Bybit V5 connection status">
+          <span id="connDot" class="status-dot"></span>
+          <span id="connLabel">CONNECTING</span>
+        </div>
+        <button id="alertsBadgeBtn" type="button" class="btn btn-subtle" title="Telegram / Webhook status">
+          Alerts: <strong id="alertsEnvState">OFF</strong>
+        </button>
+        <button id="themeToggleBtn" type="button" class="btn btn-subtle" aria-label="Toggle color theme">Theme</button>
+        <button id="mobileSettingsBtn" type="button" class="btn btn-subtle mobile-only">Settings</button>
+      </div>
+    </header>
+
+    <!-- Error / Offline Banner -->
+    <div id="errorBanner" class="error-banner hidden" role="alert">
+      <div class="error-banner-text">
+        <strong>Bybit V5 connection issue:</strong>
+        <span id="errorBannerMsg">Unable to reach Bybit API.</span>
+        <span class="muted">If geo-blocked, set <code>BYBIT_REST_URL=https://api.bytick.com</code> in <code>.env</code>.</span>
+      </div>
+      <button id="retryBtn" type="button" class="btn btn-primary">Retry</button>
+    </div>
+
+    <!-- Navigation & Parameters Bar -->
+    <div class="toolbar-row">
+      <nav class="tabs" aria-label="Terminal views">
+        <button id="tabChart" data-tab="chart" class="tab-btn active" type="button">Mirror Chart</button>
+        <button id="tabStack" data-tab="stack" class="tab-btn" type="button">9-TF Stack</button>
+        <button id="tabScanner" data-tab="scanner" class="tab-btn" type="button">Market Scanner</button>
+        <button id="tabAlerts" data-tab="alerts" class="tab-btn" type="button">
+          Signals <span id="alertCountBadge" class="count-pill">0</span>
+        </button>
+      </nav>
+
+      <div id="paramsBar" class="params-bar">
+        <label class="param-item">
+          <span>DMI Len</span>
+          <input id="dmiLenInput" type="range" min="5" max="30" step="1" value="14" />
+          <span id="dmiLenVal" class="mono-num param-val">14</span>
+        </label>
+        <span class="divider"></span>
+        <label class="param-item">
+          <span>Min Δ</span>
+          <select id="thresholdSelect">
+            <option value="0">0.0</option>
+            <option value="1">1.0</option>
+            <option value="2">2.0</option>
+            <option value="4">4.0</option>
+            <option value="6">6.0</option>
+          </select>
+        </label>
+        <span class="divider"></span>
+        <label class="param-item">
+          <span>Rule</span>
+          <select id="ruleSelect">
+            <option value="cross">Pure DI Cross</option>
+            <option value="mirror_sync">Mirror Sync</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <!-- Symbol Strip + Quick Add -->
+    <div class="symbol-bar">
+      <div id="pairStrip" class="pair-strip"></div>
+      <form id="addSymbolForm" class="add-symbol-form" autocomplete="off">
+        <input id="addSymbolInput" type="text" list="bybitSymbolsList" placeholder="Add perp (e.g. SUIUSDT)" aria-label="Add Bybit linear USDT symbol" />
+        <datalist id="bybitSymbolsList"></datalist>
+        <button type="submit" class="btn btn-primary">+ Add</button>
+      </form>
+    </div>
+
+    <!-- Multi-Timeframe Mirror Alignment Strip (Chart & Stack views) -->
+    <section id="mtfStripSection" class="card mtf-strip">
+      <div class="mtf-header">
+        <div class="mtf-pair-meta">
+          <span id="activePairTitle" class="pair-title">BTCUSDT</span>
+          <span id="activePairPrice" class="pair-price mono-num">—</span>
+          <span id="activePairChg" class="pair-chg mono-num">—</span>
+          <span class="meta-chip" title="Current perpetual funding rate">
+            Funding <strong id="activeFunding" class="mono-num">—</strong>
+          </span>
+          <span class="meta-chip" title="Open Interest in USD">
+            OI <strong id="activeOI" class="mono-num">—</strong>
+          </span>
+          <span class="meta-chip" title="24h linear futures turnover">
+            Vol 24h <strong id="activeVol" class="mono-num">—</strong>
+          </span>
+        </div>
+        <div class="mtf-align-meta">
+          <span id="alignmentSummary" class="align-badge">—</span>
+          <span id="mirrorStateTag" class="muted mono-sm">—</span>
+        </div>
+      </div>
+
+      <div class="gauge-row">
+        <span class="muted mono-sm">1h→1w</span>
+        <div id="alignmentGauge" class="align-gauge"></div>
+        <span id="bullBearRatio" class="muted mono-sm mono-num">0L / 0S</span>
+      </div>
+
+      <div id="tfGrid" class="tf-grid"></div>
+    </section>
+
+    <!-- VIEW 1: MIRROR CHART -->
+    <main id="view-chart" class="chart-layout">
+      <div class="card chart-card">
+        <div class="chart-toolbar">
+          <div class="chart-controls">
+            <div class="segmented">
+              <button id="modeMirrorBtn" type="button" class="seg-btn active">Mirror (±DI)</button>
+              <button id="modeOverlayBtn" type="button" class="seg-btn">Overlay (0–100)</button>
+            </div>
+            <label class="param-item">
+              <span>Bars</span>
+              <select id="barsCountSelect">
+                <option value="60">60</option>
+                <option value="100" selected>100</option>
+                <option value="160">160</option>
+                <option value="220">220</option>
+              </select>
+            </label>
+            <label class="check-item">
+              <input id="showSpreadChk" type="checkbox" checked />
+              <span>Net Spread</span>
+            </label>
+          </div>
+          <div id="chartReadout" class="chart-readout mono-num"></div>
+        </div>
+
+        <div class="canvas-panel">
+          <div class="canvas-label-row">
+            <span id="pricePanelLabel" class="mono-sm muted">BYBIT LINEAR · OHLC</span>
+            <span class="mono-sm muted">Flips: ▲ Long · ▼ Short</span>
+          </div>
+          <div class="canvas-wrap price-wrap">
+            <canvas id="priceCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-sep"></div>
+
+        <div class="canvas-panel">
+          <div class="canvas-label-row">
+            <span id="dmiPanelLabel" class="mono-sm muted">DMI MIRROR (+DI UP · −DI INVERTED) · NO ADX</span>
+            <div class="legend">
+              <span><i class="swatch bull"></i>+DI</span>
+              <span><i class="swatch bear"></i>−DI</span>
+              <span><i class="swatch accent"></i>Spread</span>
+            </div>
+          </div>
+          <div class="canvas-wrap dmi-wrap">
+            <canvas id="dmiCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side-col">
+        <div class="card snap-card">
+          <div class="card-head">
+            <h2>Signal Snapshot</h2>
+            <span id="snapTfLabel" class="mono-sm muted">4h</span>
+          </div>
+
+          <div class="snap-dir-row">
+            <span id="snapDirection" class="snap-dir">—</span>
+            <span id="snapMirrorTag" class="meta-chip">—</span>
+          </div>
+
+          <div class="balance-wrap">
+            <div class="balance-labels mono-num">
+              <span class="text-bear">−DI <strong id="snapMinusDI">0.0</strong></span>
+              <span class="muted">0</span>
+              <span class="text-bull">+DI <strong id="snapPlusDI">0.0</strong></span>
+            </div>
+            <div class="balance-track">
+              <div class="half right"><div id="snapMinusBar" class="fill bear"></div></div>
+              <div class="center-line"></div>
+              <div class="half left"><div id="snapPlusBar" class="fill bull"></div></div>
+            </div>
+          </div>
+
+          <dl class="stat-grid">
+            <div><dt>Net Spread</dt><dd id="snapSpread" class="mono-num">—</dd></div>
+            <div><dt>Last Flip</dt><dd id="snapLastFlip" class="mono-num">—</dd></div>
+            <div><dt>+DI Slope</dt><dd id="snapPlusSlope" class="mono-num">—</dd></div>
+            <div><dt>−DI Slope</dt><dd id="snapMinusSlope" class="mono-num">—</dd></div>
+            <div><dt>Ratio (+/−)</dt><dd id="snapRatio" class="mono-num">—</dd></div>
+            <div><dt>Candle State</dt><dd id="snapCandleState" class="mono-num">—</dd></div>
+          </dl>
+        </div>
+
+        <div class="card flips-card">
+          <div class="card-head">
+            <h2>Recent Flips</h2>
+            <span id="snapFlipsTf" class="mono-sm muted">Active TF</span>
+          </div>
+          <div id="pairFlipFeed" class="flip-feed"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- VIEW 2: 9-TF MIRROR STACK -->
+    <section id="view-stack" class="hidden">
+      <div class="section-intro">
+        <p class="muted">Synchronized DMI Mirror oscillators for <strong id="stackPairLabel" class="mono-sm">BTCUSDT</strong> across every timeframe from <code>1h</code> to <code>1w</code>. Click any timeframe to open full candles.</p>
+        <span class="muted mono-sm">+DI up · −DI mirrored down · NO ADX</span>
+      </div>
+      <div id="stackGrid" class="stack-grid"></div>
+    </section>
+
+    <!-- VIEW 3: MARKET SCANNER -->
+    <section id="view-scanner" class="hidden">
+      <div class="card scanner-controls">
+        <div class="filter-pills">
+          <button data-scanfilter="all" type="button" class="pill-btn active">All Perps</button>
+          <button data-scanfilter="aligned" type="button" class="pill-btn">Full Mirror (≥7/9)</button>
+          <button data-scanfilter="flip" type="button" class="pill-btn">Fresh Flip (≤2b)</button>
+          <button data-scanfilter="bull" type="button" class="pill-btn">Bull Bias</button>
+          <button data-scanfilter="bear" type="button" class="pill-btn">Bear Bias</button>
+        </div>
+        <span id="scannerSummary" class="muted mono-sm"></span>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-scroll">
+          <table class="data-table scanner-table">
+            <thead>
+              <tr>
+                <th class="sticky-col">Symbol</th>
+                <th class="num">Price</th>
+                <th class="num">24h</th>
+                <th class="num">Funding</th>
+                <th class="num">OI</th>
+                <th class="ctr">1h</th>
+                <th class="ctr">2h</th>
+                <th class="ctr">4h</th>
+                <th class="ctr">6h</th>
+                <th class="ctr">8h*</th>
+                <th class="ctr">12h</th>
+                <th class="ctr">1d</th>
+                <th class="ctr">3d*</th>
+                <th class="ctr">1w</th>
+                <th class="num">Align</th>
+                <th class="ctr" aria-label="Remove"></th>
+              </tr>
+            </thead>
+            <tbody id="scannerBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="footnote">* <code>8h</code> aggregated from Bybit <code>4h</code> · <code>3d</code> aggregated from Bybit <code>1d</code>. Legend: <span class="text-bull">L</span> = +DI &gt; −DI · <span class="text-bear">S</span> = −DI &gt; +DI · ★ = fresh flip (≤2 bars) · ⇄ = mirror sync (opposite DI slope).</p>
+    </section>
+
+    <!-- VIEW 4: SIGNAL ALERTS -->
+    <section id="view-alerts" class="hidden">
+      <div class="card scanner-controls">
+        <div class="filter-pills">
+          <label class="param-item">
+            <span>TF</span>
+            <select id="alertTfFilter"><option value="all">All (1h–1w)</option></select>
+          </label>
+          <label class="param-item">
+            <span>Side</span>
+            <select id="alertSideFilter">
+              <option value="all">Long &amp; Short</option>
+              <option value="LONG">Long Flips</option>
+              <option value="SHORT">Short Flips</option>
+            </select>
+          </label>
+        </div>
+        <span id="alertFilterCount" class="muted mono-sm"></span>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Symbol</th>
+                <th class="ctr">TF</th>
+                <th>Signal</th>
+                <th class="num">+DI</th>
+                <th class="num">−DI</th>
+                <th class="num">Spread</th>
+                <th class="num">Price</th>
+                <th class="ctr">State</th>
+              </tr>
+            </thead>
+            <tbody id="alertsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Bybit V5 Linear Futures (public market data) · Wilder's DMI (+DI / −DI strictly, zero ADX)</span>
+      <span id="lastUpdateText" class="mono-sm"></span>
+    </footer>
+  </div>
+
+  <!-- Toast for live flips -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

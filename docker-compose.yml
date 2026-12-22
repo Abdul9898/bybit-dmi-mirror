@@ -1,0 +1,13 @@
+services:
+  bybit-dmi-mirror:
+    build: .
+    container_name: bybit-dmi-mirror
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
