@@ -253,3 +253,106 @@ export function computeAlignment(tfSummaries) {
     score: Math.max(bullCount, bearCount)
   };
 }
+
+/**
+ * Effort-vs-Result Absorption / Hidden Wall Detector.
+ *
+ * Flags candles where volume spikes sharply while price displacement stays tight
+ * or closes rejected (absorption by passive limit / iceberg walls).
+ * Uses ONLY candle OHLCV + DMI spread (zero ADX).
+ */
+export function computeAbsorption(bars, spread = [], { lookback = 20, volMult = 1.65 } = {}) {
+  const n = bars.length;
+  const volRatio = new Array(n).fill(null);
+  const rangeRatio = new Array(n).fill(null);
+  const effortResult = new Array(n).fill(null);
+  const state = new Array(n).fill(null); // 'ABSORB_BUY' | 'ABSORB_SELL' | 'COIL' | 'EXPANSION' | null
+  const events = [];
+
+  for (let i = lookback; i < n; i++) {
+    let sumVol = 0;
+    let sumRange = 0;
+    for (let j = i - lookback; j < i; j++) {
+      sumVol += bars[j].v;
+      const rc = bars[j].c > 0 ? (bars[j].h - bars[j].l) / bars[j].c : 0;
+      sumRange += rc;
+    }
+    const avgVol = sumVol / lookback;
+    const avgRange = sumRange / lookback;
+
+    const b = bars[i];
+    const rng = Math.max(0, b.h - b.l);
+    const rngPct = b.c > 0 ? rng / b.c : 0;
+    const vr = avgVol > 0 ? b.v / avgVol : 1;
+    const rr = avgRange > 0 ? rngPct / avgRange : 1;
+    const bodyRatio = rng > 0 ? Math.abs(b.c - b.o) / rng : 0;
+    const closePos = rng > 0 ? (b.c - b.l) / rng : 0.5;
+    const er = vr / Math.max(rr, 0.25);
+
+    volRatio[i] = vr;
+    rangeRatio[i] = rr;
+    effortResult[i] = er;
+
+    const spAbs = spread[i] != null ? Math.abs(spread[i]) : 99;
+    let kind = null;
+
+    if (vr >= volMult) {
+      if (rr <= 0.95 || bodyRatio <= 0.38) {
+        if (closePos <= 0.42) kind = 'ABSORB_BUY';      // sellers absorbing aggressive buyers
+        else if (closePos >= 0.58) kind = 'ABSORB_SELL'; // buyers absorbing aggressive sellers
+        else kind = 'COIL';                              // balanced churn / tight DMI coil
+      } else if (rr >= 1.25 && spAbs >= 8) {
+        kind = 'EXPANSION';
+      }
+    } else if (vr >= 1.35 && rr <= 0.65 && spAbs <= 10) {
+      kind = 'COIL';
+    }
+
+    state[i] = kind;
+    if (kind && kind !== 'EXPANSION') {
+      events.push({
+        idx: i,
+        t: b.t,
+        kind,
+        volRatio: vr,
+        rangeRatio: rr,
+        effortResult: er,
+        bodyRatio,
+        closePos,
+        price: b.c
+      });
+    }
+  }
+
+  const last = n - 1;
+  return {
+    volRatio,
+    rangeRatio,
+    effortResult,
+    state,
+    events,
+    lastState: state[last] || null,
+    lastVolRatio: volRatio[last] ?? 1,
+    lastRangeRatio: rangeRatio[last] ?? 1,
+    lastEffortResult: effortResult[last] ?? 1
+  };
+}
+
+/**
+ * Combine candle absorption state with Bybit Open Interest % change.
+ */
+export function classifyOIVerdict(absorbState, oiChgPct) {
+  if (!absorbState || absorbState === 'EXPANSION') {
+    if (absorbState === 'EXPANSION') return 'WALL BREAK';
+    return 'NORMAL';
+  }
+  if (Number.isFinite(oiChgPct)) {
+    if (oiChgPct >= 1.0) return 'TRAP COIL ↑OI';
+    if (oiChgPct <= -1.0) return 'UNWIND ↓OI';
+  }
+  return absorbState === 'ABSORB_BUY'
+    ? 'SELL WALL'
+    : absorbState === 'ABSORB_SELL'
+      ? 'BUY WALL'
+      : 'NEUTRAL COIL';
+}

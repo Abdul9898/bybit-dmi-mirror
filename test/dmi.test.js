@@ -6,7 +6,9 @@ import {
   bucketStart,
   resampleOHLCV,
   computeDMIMirror,
-  computeAlignment
+  computeAlignment,
+  computeAbsorption,
+  classifyOIVerdict
 } from '../server/dmi.js';
 
 function makeBars(closes, stepHours = 1, startTs = Date.UTC(2026, 0, 5, 0, 0, 0)) {
@@ -108,4 +110,39 @@ test('computeAlignment summarizes all 9 timeframes accurately', () => {
   assert.equal(align.score, 7);
   assert.equal(align.bias, 'LONG');
   assert.equal(align.freshFlips, 1);
+});
+
+test('computeAbsorption flags big volume + tight/rejected candles as hidden wall', () => {
+  const base = Array.from({ length: 22 }, (_, i) => ({
+    t: Date.UTC(2026, 0, 5) + i * HOUR_MS,
+    o: 100, h: 102, l: 98, c: 100.5, v: 100, confirm: true
+  }));
+  // Huge 3.5x volume bar closing at the very bottom (buyers absorbed by sell wall)
+  base.push({
+    t: Date.UTC(2026, 0, 5) + 22 * HOUR_MS,
+    o: 100.2, h: 101.5, l: 99.5, c: 99.6, v: 350, confirm: true
+  });
+  const spread = new Array(base.length).fill(3);
+  const abs = computeAbsorption(base, spread, { lookback: 20, volMult: 1.65 });
+  assert.equal(abs.lastState, 'ABSORB_BUY');
+  assert.ok(abs.lastVolRatio >= 3.0);
+  assert.ok(abs.lastEffortResult > 3.0);
+  assert.equal(classifyOIVerdict(abs.lastState, 2.4), 'TRAP COIL ↑OI');
+  assert.equal(classifyOIVerdict(abs.lastState, -2.1), 'UNWIND ↓OI');
+  assert.equal(classifyOIVerdict(abs.lastState, 0.2), 'SELL WALL');
+});
+
+test('computeAbsorption detects neutral coil when DMI spread is compressed', () => {
+  const base = Array.from({ length: 22 }, (_, i) => ({
+    t: Date.UTC(2026, 0, 5) + i * HOUR_MS,
+    o: 100, h: 102, l: 98, c: 100, v: 100, confirm: true
+  }));
+  base.push({
+    t: Date.UTC(2026, 0, 5) + 22 * HOUR_MS,
+    o: 100, h: 100.8, l: 99.2, c: 100.0, v: 160, confirm: true
+  });
+  const spread = new Array(base.length).fill(2);
+  const abs = computeAbsorption(base, spread, { lookback: 20, volMult: 1.65 });
+  assert.equal(abs.lastState, 'COIL');
+  assert.equal(classifyOIVerdict(abs.lastState, 0.1), 'NEUTRAL COIL');
 });

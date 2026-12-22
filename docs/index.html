@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <title>Bybit DMI Mirror — Android (+DI/−DI · NO ADX)</title>
+  <title>Bybit DMI Mirror — Android (+DI/−DI · Absorption · NO ADX)</title>
   <style>
     :root, [data-theme="dark"] {
       --bg: #0d1117;
@@ -51,13 +51,12 @@
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
     .bull { color: var(--bull); }
     .bear { color: var(--bear); }
+    .warn { color: var(--warn); }
     .muted { color: var(--muted); }
     .hidden { display: none !important; }
 
-    /* Layout with bottom mobile nav clearance */
     .app { max-width: 960px; margin: 0 auto; padding: 10px 10px calc(76px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
 
-    /* Header */
     .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px 8px; border-bottom: 1px solid var(--border); }
     .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
     .logo { width: 32px; height: 32px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -70,13 +69,11 @@
     .dot.err { background: var(--bear); }
     .icon-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-size: 14px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 
-    /* Notice / Offline Banner */
     .banner { padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--warn); display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
     .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 36px; }
     .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 
-    /* Pair Pills */
     .pair-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
     .pair-row::-webkit-scrollbar { display: none; }
     .pair-pill { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; min-height: 38px; }
@@ -85,30 +82,30 @@
     .pdot.bull { background: var(--bull); }
     .pdot.bear { background: var(--bear); }
 
-    /* Cards */
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 11px; }
+    .card.wall-hot { border-color: var(--warn); }
 
-    /* Active Ticker & Alignment */
     .ticker-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .ticker-sym { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 700; }
     .ticker-price { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 700; }
     .ticker-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; }
     .ticker-meta strong { color: var(--fg); }
     .align-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
-    .align-badge { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); }
+    .align-badge { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); white-space: nowrap; }
     .align-badge.bull { border-color: var(--bull); color: var(--bull); }
     .align-badge.bear { border-color: var(--bear); color: var(--bear); }
+    .align-badge.warn { border-color: var(--warn); color: var(--warn); }
     .gauge { flex: 1; display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; height: 6px; }
     .gseg { border-radius: 2px; background: var(--border); }
     .gseg.bull { background: var(--bull); }
     .gseg.bear { background: var(--bear); }
 
-    /* TF Strip */
     .tf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
     @media (min-width: 680px) { .tf-grid { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
     .tf-btn { text-align: left; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--fg); cursor: pointer; }
     .tf-btn.active { border-color: var(--accent); }
-    .tf-line { display: flex; justify-content: space-between; align-items: center; font-family: ui-monospace, monospace; font-size: 11px; }
+    .tf-btn.wall { border-color: var(--warn); }
+    .tf-line { display: flex; justify-content: space-between; align-items: center; font-family: ui-monospace, monospace; font-size: 11px; gap: 2px; }
     .tf-bar { margin-top: 4px; height: 4px; border-radius: 99px; background: var(--surface); display: flex; overflow: hidden; }
     .tf-bar .h { width: 50%; display: flex; }
     .tf-bar .h.r { justify-content: flex-end; }
@@ -117,7 +114,6 @@
     .tf-bar .f.bull { background: var(--bull); }
     .tf-bar .f.bear { background: var(--bear); }
 
-    /* Chart Card */
     .chart-card { padding: 0; overflow: hidden; }
     .chart-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border-soft); flex-wrap: wrap; }
     .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
@@ -126,32 +122,39 @@
     .seg button.active { background: var(--accent); color: var(--accent-fg); }
     .readout { font-family: ui-monospace, monospace; font-size: 11px; display: flex; gap: 8px; flex-wrap: wrap; }
     .canvas-box { padding: 6px 6px 4px; }
-    .canvas-lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; padding: 0 4px 3px; }
-    .cv-price { width: 100%; height: 210px; }
-    .cv-dmi { width: 100%; height: 215px; }
+    .canvas-lbl { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; padding: 0 4px 3px; flex-wrap: wrap; }
+    .cv-price { width: 100%; height: 225px; }
+    .cv-dmi { width: 100%; height: 210px; }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     .sep { height: 1px; background: var(--border-soft); margin: 0 8px; }
 
-    /* Signal Snapshot */
     .bal-track { height: 10px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); display: flex; overflow: hidden; margin: 6px 0; }
     .bal-track .h { width: 50%; display: flex; }
     .bal-track .h.r { justify-content: flex-end; }
     .bal-track .c { width: 1px; background: var(--border); }
     .bal-track .f.bull { background: var(--bull); height: 100%; }
     .bal-track .f.bear { background: var(--bear); height: 100%; }
+
+    .er-track { height: 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: 6px 0; }
+    .er-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.2s; }
+    .er-fill.hot { background: var(--warn); }
+
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
     .stat-k { font-size: 11px; color: var(--muted); }
     .stat-v { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; margin-top: 1px; }
+    .wall-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--muted); }
 
-    /* 9-TF Stack */
     .stack-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
     @media (min-width: 600px) { .stack-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (min-width: 860px) { .stack-grid { grid-template-columns: repeat(3, 1fr); } }
     .stack-cv { width: 100%; height: 92px; margin: 6px 0; }
 
-    /* Scanner Table */
+    .filter-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .f-pill { border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); border-radius: 7px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .f-pill.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
     .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 680px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 780px; }
     th, td { padding: 8px 6px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
     th { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); text-align: left; }
     .num { text-align: right; font-family: ui-monospace, monospace; }
@@ -161,9 +164,11 @@
     .cell-b.bull { background: rgba(34, 197, 126, 0.16); color: var(--bull); }
     .cell-b.bear { background: rgba(239, 75, 94, 0.16); color: var(--bear); }
     .cell-b.fresh { outline: 1px solid currentColor; }
+    .wall-tag { display: inline-block; font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); }
+    .wall-tag.hot { border-color: var(--warn); color: var(--warn); background: rgba(245, 166, 35, 0.12); }
+    .wall-tag.brk { border-color: var(--bull); color: var(--bull); background: rgba(34, 197, 126, 0.12); }
 
-    /* Add Symbol Row */
-    .add-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .add-row { display: flex; gap: 6px; margin-bottom: 8px; }
     .add-row input, select {
       background: var(--surface-2); color: var(--fg);
       border: 1px solid var(--border); border-radius: 8px;
@@ -172,7 +177,6 @@
     }
     .add-row input { flex: 1; min-width: 0; }
 
-    /* Bottom Navigation Bar (Android App Feel) */
     .bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
       background: var(--surface);
@@ -191,13 +195,16 @@
     .nav-btn.active { color: var(--accent); background: var(--surface-2); }
     .nav-ico { font-size: 16px; line-height: 1; }
 
-    /* Settings Sheet */
     .modal-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.55); display: flex; align-items: flex-end; justify-content: center; }
     .sheet { width: 100%; max-width: 520px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px 16px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
     .sheet-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; }
     .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
     .field input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .check-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--fg); }
+    .check-row input { width: 18px; height: 18px; accent-color: var(--accent); }
+
     .alert-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); margin-bottom: 6px; cursor: pointer; }
+    .alert-item.wall { border-left: 3px solid var(--warn); }
     .alert-item:active { border-color: var(--accent); }
   </style>
 </head>
@@ -214,7 +221,7 @@
         </div>
         <div>
           <h1>Bybit DMI Mirror</h1>
-          <div class="sub">LINEAR USDT · NO ADX · 1h→1w</div>
+          <div class="sub">NO ADX · ABSORPTION &amp; OI · 1h→1w</div>
         </div>
       </div>
       <div class="h-actions">
@@ -242,8 +249,9 @@
       </div>
       <div class="ticker-meta">
         <span>24h <strong id="tChg">—</strong></span>
-        <span>Funding <strong id="tFund">—</strong></span>
+        <span>Fund <strong id="tFund">—</strong></span>
         <span>OI <strong id="tOI">—</strong></span>
+        <span>OI 4h <strong id="tOI4">—</strong></span>
         <span>Vol <strong id="tVol">—</strong></span>
       </div>
       <div class="align-row">
@@ -265,16 +273,17 @@
           <div id="readout" class="readout"></div>
         </div>
         <div class="canvas-box">
-          <div class="canvas-lbl"><span id="pLbl">PRICE · OHLC</span><span>▲L ▼S</span></div>
+          <div class="canvas-lbl"><span id="pLbl">PRICE · VOL</span><span>▲L ▼S · <span class="warn">◆</span> Wall</span></div>
           <div class="cv-price"><canvas id="priceCv"></canvas></div>
         </div>
         <div class="sep"></div>
         <div class="canvas-box">
-          <div class="canvas-lbl"><span id="dLbl">DMI MIRROR · NO ADX</span><span class="bull">+DI</span> <span class="bear">−DI</span></div>
+          <div class="canvas-lbl"><span id="dLbl">DMI MIRROR · NO ADX</span><span><span class="bull">+DI</span> <span class="bear">−DI</span></span></div>
           <div class="cv-dmi"><canvas id="dmiCv"></canvas></div>
         </div>
       </div>
 
+      <!-- DMI Snapshot -->
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong id="snapDir" class="mono" style="font-size:16px;">—</strong>
@@ -291,6 +300,24 @@
           <div><div class="stat-k">Last Flip</div><div id="stFlip" class="stat-v">—</div></div>
         </div>
       </div>
+
+      <!-- Hidden Wall / Absorption & OI Card -->
+      <div id="wallCard" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong class="mono" style="font-size:13px;">Hidden Wall / Absorption</strong>
+          <span id="wallBadge" class="align-badge">NORMAL</span>
+        </div>
+        <div class="er-track"><div id="erFill" class="er-fill" style="width:0%"></div></div>
+        <div class="stats">
+          <div><div class="stat-k">Vol vs 20b Avg</div><div id="stVolR" class="stat-v">—</div></div>
+          <div><div class="stat-k">Range vs Avg</div><div id="stRngR" class="stat-v">—</div></div>
+          <div><div class="stat-k">Effort / Result</div><div id="stER" class="stat-v">—</div></div>
+          <div><div class="stat-k">OI Δ 1h</div><div id="stOI1" class="stat-v">—</div></div>
+          <div><div class="stat-k">OI Δ 4h</div><div id="stOI4" class="stat-v">—</div></div>
+          <div><div class="stat-k">OI Δ 24h</div><div id="stOI24" class="stat-v">—</div></div>
+        </div>
+        <div id="wallNote" class="wall-note">Monitors big volume with tight/rejected candle displacement (passive limit or iceberg absorption) alongside live Bybit Open Interest changes.</div>
+      </div>
     </main>
 
     <!-- TAB 2: 9-TF STACK -->
@@ -306,6 +333,11 @@
           <datalist id="perpList"></datalist>
           <button class="btn btn-primary" type="submit">+ Add</button>
         </form>
+        <div class="filter-row">
+          <button type="button" class="f-pill active" data-sfilt="all">All</button>
+          <button type="button" class="f-pill" data-sfilt="wall">◆ Walls / Coil</button>
+          <button type="button" class="f-pill" data-sfilt="aligned">Full Mirror (≥7/9)</button>
+        </div>
         <div class="scroll-x">
           <table>
             <thead>
@@ -313,6 +345,9 @@
                 <th class="sticky">Pair</th>
                 <th class="num">Price</th>
                 <th class="num">Fund</th>
+                <th class="num">OI 4h</th>
+                <th class="num">Vol×</th>
+                <th class="ctr">Wall</th>
                 <th class="ctr">1h</th><th class="ctr">2h</th><th class="ctr">4h</th>
                 <th class="ctr">6h</th><th class="ctr">8h*</th><th class="ctr">12h</th>
                 <th class="ctr">1d</th><th class="ctr">3d*</th><th class="ctr">1w</th>
@@ -322,15 +357,18 @@
             <tbody id="scanBody"></tbody>
           </table>
         </div>
-        <div class="muted" style="font-size:11px;margin-top:8px;">* 8h derived from 4h · 3d derived from 1d · ★ fresh flip (≤2b) · ⇄ opposite DI slope</div>
+        <div class="muted" style="font-size:11px;margin-top:8px;">* 8h from 4h · 3d from 1d · ★ fresh flip (≤2b) · ◆ absorption/coil · ⇄ opp. DI slope</div>
       </div>
     </section>
 
-    <!-- TAB 4: FLIPS / SIGNALS -->
+    <!-- TAB 4: FLIPS & HIDDEN WALLS -->
     <section id="tab-alerts" class="hidden">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong class="mono">Recent Crossovers (1h→1w)</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div class="seg">
+            <button id="feedFlipsBtn" class="active" type="button">DMI Flips</button>
+            <button id="feedWallsBtn" type="button">Hidden Walls</button>
+          </div>
           <select id="alertTfSel"><option value="all">All TF</option></select>
         </div>
         <div id="alertsList"></div>
@@ -343,19 +381,23 @@
     <button class="nav-btn active" data-tab="chart" type="button"><span class="nav-ico">📈</span><span>Chart</span></button>
     <button class="nav-btn" data-tab="stack" type="button"><span class="nav-ico">▤</span><span>9-TF</span></button>
     <button class="nav-btn" data-tab="scanner" type="button"><span class="nav-ico">▦</span><span>Scan</span></button>
-    <button class="nav-btn" data-tab="alerts" type="button"><span class="nav-ico">⚡</span><span>Flips</span></button>
+    <button class="nav-btn" data-tab="alerts" type="button"><span class="nav-ico">⚡</span><span>Alerts</span></button>
   </nav>
 
   <!-- Settings Bottom Sheet -->
   <div id="settingsModal" class="modal-bg hidden">
     <div class="sheet">
       <div class="sheet-head">
-        <span>DMI Mirror Settings</span>
+        <span>DMI Mirror &amp; Wall Settings</span>
         <button id="closeSettingsBtn" class="icon-btn" type="button">✕</button>
       </div>
       <div class="field">
         <div style="display:flex;justify-content:space-between;"><span>DMI Length (Wilder, NO ADX)</span><strong id="lenVal" class="mono">14</strong></div>
         <input id="lenInput" type="range" min="5" max="30" step="1" value="14" />
+      </div>
+      <div class="field">
+        <div style="display:flex;justify-content:space-between;"><span>Absorption Vol Spike Multiplier</span><strong id="volMultVal" class="mono">1.65×</strong></div>
+        <input id="volMultInput" type="range" min="1.2" max="3.0" step="0.05" value="1.65" />
       </div>
       <div class="field">
         <span>Minimum Spread Filter (Δ)</span>
@@ -382,6 +424,10 @@
           <option value="120">120 bars</option>
         </select>
       </div>
+      <label class="check-row">
+        <span>Show Volume &amp; ◆ Wall Markers</span>
+        <input id="showWallChk" type="checkbox" checked />
+      </label>
       <button id="doneSettingsBtn" class="btn btn-primary" type="button">Apply</button>
     </div>
   </div>
@@ -412,7 +458,7 @@
   const DEFAULT_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT'];
   const savedSyms = JSON.parse(localStorage.getItem('dmi_bybit_syms') || 'null');
   const state = {
-    mode: 'connecting', // 'live' | 'demo' | 'offline' | 'connecting'
+    mode: 'connecting',
     restBase: REST_ENDPOINTS[0],
     symbols: Array.isArray(savedSyms) && savedSyms.length ? savedSyms : [...DEFAULT_SYMBOLS],
     symbol: null,
@@ -420,28 +466,34 @@
     tab: 'chart',
     chartMode: 'mirror',
     dmiLen: Number(localStorage.getItem('dmi_len') || 14),
+    volMult: Number(localStorage.getItem('dmi_vol_mult') || 1.65),
     threshold: Number(localStorage.getItem('dmi_th') || 0),
     rule: localStorage.getItem('dmi_rule') || 'cross',
+    showWalls: localStorage.getItem('dmi_show_walls') !== 'false',
     barsCount: 80,
     hoverIdx: -1,
     alertTf: 'all',
+    feedMode: 'flips',   // 'flips' | 'walls'
+    scanFilter: 'all',   // 'all' | 'wall' | 'aligned'
     wsConnected: false
   };
   state.symbol = state.symbols[0];
 
-  const store = new Map(); // symbol -> { bars: {}, dmi: {}, align: {}, ticker: {} }
+  const store = new Map(); // symbol -> { bars, dmi, abs, align, ticker, oiHist }
   let allPerpSymbols = [];
   let alerts = [];
+  let wallEvents = [];
   let ws = null;
   let pingTimer = null;
   let tickerTimer = null;
   let demoTimer = null;
 
-  // ── Helpers ──
+  // ── Formatting ──
   const decFor = p => p >= 1000 ? 1 : p >= 10 ? 2 : p >= 1 ? 4 : p >= 0.01 ? 5 : 7;
   const fmtP = v => Number.isFinite(v) && v > 0 ? v.toLocaleString('en-US', { minimumFractionDigits: decFor(v), maximumFractionDigits: decFor(v) }) : '—';
   const fmtUsd = v => !Number.isFinite(v) || v <= 0 ? '—' : v >= 1e9 ? `$${(v/1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v/1e6).toFixed(1)}M` : `$${(v/1e3).toFixed(0)}K`;
   const fmtFund = r => Number.isFinite(r) ? `${r >= 0 ? '+' : ''}${(r * 100).toFixed(4)}%` : '—';
+  const fmtPct = v => Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${v.toFixed(2)}%` : '—';
   const fmtS = (v, d = 1) => Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${v.toFixed(d)}` : '—';
   const fmtT = (ts, tf) => {
     const d = new Date(ts);
@@ -472,7 +524,7 @@
     return out.slice(-maxBars);
   }
 
-  // Strict Wilder's DMI (+DI / -DI ONLY — ZERO ADX)
+  // ── Strict Wilder's DMI (+DI / -DI ONLY — ZERO ADX) ──
   function calcDMI(bars) {
     const len = state.dmiLen, th = state.threshold, rule = state.rule;
     const n = bars.length;
@@ -529,35 +581,129 @@
     };
   }
 
+  // ── Effort vs Result Absorption / Hidden Wall Detector ──
+  function calcAbsorption(bars, spread) {
+    const lookback = 20;
+    const volMult = state.volMult;
+    const n = bars.length;
+    const volR = new Array(n).fill(null);
+    const rngR = new Array(n).fill(null);
+    const er = new Array(n).fill(null);
+    const kind = new Array(n).fill(null); // 'ABSORB_BUY' | 'ABSORB_SELL' | 'COIL' | 'EXPANSION'
+    const events = [];
+
+    for (let i = lookback; i < n; i++) {
+      let sV = 0, sR = 0;
+      for (let j = i - lookback; j < i; j++) {
+        sV += bars[j].v;
+        sR += bars[j].c > 0 ? (bars[j].h - bars[j].l) / bars[j].c : 0;
+      }
+      const avgV = sV / lookback, avgR = sR / lookback;
+      const b = bars[i];
+      const rng = Math.max(0, b.h - b.l);
+      const vr = avgV > 0 ? b.v / avgV : 1;
+      const rr = avgR > 0 ? (b.c > 0 ? rng / b.c : 0) / avgR : 1;
+      const bodyR = rng > 0 ? Math.abs(b.c - b.o) / rng : 0;
+      const closePos = rng > 0 ? (b.c - b.l) / rng : 0.5;
+      const ratio = vr / Math.max(rr, 0.25);
+
+      volR[i] = vr; rngR[i] = rr; er[i] = ratio;
+
+      const spAbs = spread[i] != null ? Math.abs(spread[i]) : 99;
+      let k = null;
+      if (vr >= volMult) {
+        if (rr <= 0.95 || bodyR <= 0.38) {
+          if (closePos <= 0.42) k = 'ABSORB_BUY';      // hidden sell wall eating buyers
+          else if (closePos >= 0.58) k = 'ABSORB_SELL'; // hidden buy wall eating sellers
+          else k = 'COIL';
+        } else if (rr >= 1.25 && spAbs >= 8) {
+          k = 'EXPANSION';
+        }
+      } else if (vr >= 1.35 && rr <= 0.65 && spAbs <= 10) {
+        k = 'COIL';
+      }
+
+      kind[i] = k;
+      if (k && k !== 'EXPANSION') {
+        events.push({ idx: i, t: b.t, kind: k, vr, rr, er: ratio, price: b.c });
+      }
+    }
+    const last = n - 1;
+    // Check last 2 bars so active walls don't vanish the second a new hourly candle opens
+    const activeIdx = kind[last] ? last : (last > 0 && kind[last - 1] && kind[last - 1] !== 'EXPANSION' ? last - 1 : last);
+    return {
+      volR, rngR, er, kind, events,
+      lastKind: kind[last],
+      recentKind: kind[activeIdx],
+      lastVR: volR[last] ?? 1,
+      lastRR: rngR[last] ?? 1,
+      lastER: er[last] ?? 1,
+      recentER: er[activeIdx] ?? 1,
+      isHot: Boolean(kind[activeIdx] && kind[activeIdx] !== 'EXPANSION')
+    };
+  }
+
+  function oiVerdict(kind, oiChg4h) {
+    if (!kind) return { label: 'NORMAL', cls: '', note: 'Volume and price displacement are balanced right now.' };
+    if (kind === 'EXPANSION') return { label: 'WALL BREAK', cls: 'bull', note: 'High volume + expanding candle range & DMI spread — liquidity wall gave way and price is moving.' };
+    if (Number.isFinite(oiChg4h) && oiChg4h >= 1.0) {
+      const side = kind === 'ABSORB_BUY' ? 'Aggressive buyers hitting a sell wall' : kind === 'ABSORB_SELL' ? 'Aggressive sellers hitting a buy wall' : 'Two-sided battle';
+      return { label: 'TRAP COIL ↑OI', cls: 'warn', note: `${side} while Open Interest jumped ${fmtPct(oiChg4h)} (4h) — new money is trapped and building a squeeze.` };
+    }
+    if (Number.isFinite(oiChg4h) && oiChg4h <= -1.0) {
+      return { label: 'UNWIND ↓OI', cls: '', note: `Big volume absorbed while Open Interest dropped ${fmtPct(oiChg4h)} (4h) — mostly closing positions or liquidations.` };
+    }
+    if (kind === 'ABSORB_BUY') return { label: 'SELL WALL', cls: 'warn', note: 'High volume with upper rejection / tight close near lows — passive limit or iceberg sellers may be absorbing buys.' };
+    if (kind === 'ABSORB_SELL') return { label: 'BUY WALL', cls: 'warn', note: 'High volume with lower rejection / firm close near highs — passive limit or iceberg buyers may be absorbing sells.' };
+    return { label: 'NEUTRAL COIL', cls: 'warn', note: 'Elevated volume stalling inside a tight range while DMI spread hugs 0 — watch for breakout once the wall breaks.' };
+  }
+
+  function shortWallTag(kind) {
+    if (kind === 'ABSORB_BUY') return 'ABS-B';
+    if (kind === 'ABSORB_SELL') return 'ABS-S';
+    if (kind === 'COIL') return 'COIL';
+    if (kind === 'EXPANSION') return 'BRK';
+    return '—';
+  }
+
   function recomputeEntry(sym) {
     const entry = store.get(sym);
     if (!entry) return;
     entry.bars['8h'] = resampleOHLCV(entry.bars['4h'] || [], 8, 160);
     entry.bars['3d'] = resampleOHLCV(entry.bars['1d'] || [], 72, 140);
-    let bull = 0, bear = 0, fresh = 0;
+    entry.abs = {};
+    let bull = 0, bear = 0, fresh = 0, walls = 0;
     for (const tf of TIMEFRAMES) {
-      const res = calcDMI(entry.bars[tf.key] || []);
+      const bars = entry.bars[tf.key] || [];
+      const res = calcDMI(bars);
+      const ab = calcAbsorption(bars, res.spread);
       entry.dmi[tf.key] = res;
+      entry.abs[tf.key] = ab;
       if (res.dir === 1) bull++;
       else if (res.dir === -1) bear++;
       if (res.bsf <= 2) fresh++;
+      if (ab.isHot) walls++;
     }
-    entry.align = { bull, bear, fresh, score: Math.max(bull, bear), bias: bull > bear ? 'LONG' : bear > bull ? 'SHORT' : 'MIXED' };
+    entry.align = { bull, bear, fresh, walls, score: Math.max(bull, bear), bias: bull > bear ? 'LONG' : bear > bull ? 'SHORT' : 'MIXED' };
   }
 
   function rebuildAlerts() {
     alerts = [];
+    wallEvents = [];
     for (const sym of state.symbols) {
       const e = store.get(sym);
       if (!e) continue;
       for (const tf of TIMEFRAMES) {
         const d = e.dmi[tf.key];
-        if (!d) continue;
-        for (const f of d.flips.slice(-4)) alerts.push({ symbol: sym, tf: tf.key, ...f });
+        const ab = e.abs[tf.key];
+        if (d) for (const f of d.flips.slice(-4)) alerts.push({ symbol: sym, tf: tf.key, ...f });
+        if (ab) for (const ev of ab.events.slice(-3)) wallEvents.push({ symbol: sym, tf: tf.key, oi4h: e.oiHist?.chg4h, ...ev });
       }
     }
     alerts.sort((a, b) => b.t - a.t);
+    wallEvents.sort((a, b) => b.t - a.t || b.er - a.er);
     if (alerts.length > 80) alerts.length = 80;
+    if (wallEvents.length > 80) wallEvents.length = 80;
   }
 
   // ── Bybit V5 Direct Browser Fetch + WS ──
@@ -582,12 +728,10 @@
     const res = await bybitFetch('/v5/market/tickers?category=linear');
     const list = (res.list || []).filter(t => t.symbol && t.symbol.endsWith('USDT'));
     allPerpSymbols = list.sort((a, b) => Number(b.turnover24h || 0) - Number(a.turnover24h || 0)).slice(0, 80).map(t => t.symbol);
-    const dl = document.getElementById('perpList');
-    dl.innerHTML = allPerpSymbols.map(s => `<option value="${s}"></option>`).join('');
+    document.getElementById('perpList').innerHTML = allPerpSymbols.map(s => `<option value="${s}"></option>`).join('');
     const map = new Map(list.map(t => [t.symbol, t]));
     for (const sym of state.symbols) {
-      const e = store.get(sym);
-      const t = map.get(sym);
+      const e = store.get(sym), t = map.get(sym);
       if (e && t) {
         e.ticker = {
           last: Number(t.lastPrice || 0),
@@ -600,8 +744,26 @@
     }
   }
 
+  async function refreshOIHistory(sym) {
+    try {
+      const r = await bybitFetch(`/v5/market/open-interest?category=linear&symbol=${encodeURIComponent(sym)}&intervalTime=1h&limit=26`);
+      const list = (r.list || []).map(x => ({ t: Number(x.timestamp), oi: Number(x.openInterest) })).sort((a, b) => a.t - b.t);
+      const e = store.get(sym);
+      if (!e || list.length < 2) return;
+      const last = list.at(-1).oi;
+      const pct = idx => (idx >= 0 && list[idx].oi > 0) ? ((last - list[idx].oi) / list[idx].oi) * 100 : null;
+      e.oiHist = {
+        chg1h: pct(list.length - 2),
+        chg4h: pct(list.length - 5),
+        chg24h: pct(Math.max(0, list.length - 25))
+      };
+    } catch {
+      // Keep previous OI delta cleanly if rate-limited
+    }
+  }
+
   async function loadSymbolLive(sym) {
-    const entry = { symbol: sym, bars: {}, dmi: {}, align: { bull: 0, bear: 0, fresh: 0, score: 0, bias: 'MIXED' }, ticker: store.get(sym)?.ticker || null };
+    const entry = { symbol: sym, bars: {}, dmi: {}, abs: {}, align: { bull: 0, bear: 0, fresh: 0, walls: 0, score: 0, bias: 'MIXED' }, ticker: store.get(sym)?.ticker || null, oiHist: null };
     await Promise.all(NATIVE.map(async tf => {
       const limit = tf.key === '4h' ? 320 : tf.key === '1d' ? 360 : 180;
       const r = await bybitFetch(`/v5/market/kline?category=linear&symbol=${encodeURIComponent(sym)}&interval=${tf.interval}&limit=${limit}`);
@@ -612,6 +774,7 @@
       entry.bars[tf.key] = list;
     }));
     store.set(sym, entry);
+    await refreshOIHistory(sym);
     recomputeEntry(sym);
   }
 
@@ -624,9 +787,7 @@
         state.wsConnected = true;
         const topics = [];
         for (const sym of state.symbols) for (const tf of NATIVE) topics.push(`kline.${tf.interval}.${sym}`);
-        for (let i = 0; i < topics.length; i += 10) {
-          ws.send(JSON.stringify({ op: 'subscribe', args: topics.slice(i, i + 10) }));
-        }
+        for (let i = 0; i < topics.length; i += 10) ws.send(JSON.stringify({ op: 'subscribe', args: topics.slice(i, i + 10) }));
         pingTimer = setInterval(() => { if (ws?.readyState === 1) ws.send(JSON.stringify({ op: 'ping' })); }, 20000);
         renderStatus();
       });
@@ -673,7 +834,12 @@
       document.getElementById('banner').classList.add('hidden');
       connectBybitWS();
       if (tickerTimer) clearInterval(tickerTimer);
-      tickerTimer = setInterval(() => refreshTickers().then(renderAll).catch(() => {}), 20000);
+      tickerTimer = setInterval(async () => {
+        await refreshTickers().catch(() => {});
+        await Promise.all(state.symbols.map(refreshOIHistory)).catch(() => {});
+        rebuildAlerts();
+        renderAll();
+      }, 30000);
       renderAll();
     } catch (err) {
       state.mode = 'offline';
@@ -683,7 +849,6 @@
     }
   }
 
-  // Optional offline demo fallback (only activated if user taps "Preview Offline Demo")
   function startDemo() {
     if (ws) { try { ws.close(); } catch {} ws = null; }
     if (tickerTimer) { clearInterval(tickerTimer); tickerTimer = null; }
@@ -691,8 +856,12 @@
     document.getElementById('banner').classList.add('hidden');
     const seeds = { BTCUSDT: 94200, ETHUSDT: 3320, SOLUSDT: 214.5, BNBUSDT: 682, XRPUSDT: 2.34, DOGEUSDT: 0.342 };
     for (const sym of state.symbols) {
-      let p = seeds[sym] || 50;
-      const entry = { symbol: sym, bars: {}, dmi: {}, align: {}, ticker: { last: p, chg: (Math.random()-0.45)*8, fund: (Math.random()-0.35)*0.0004, oi: 2e8 + Math.random()*2e9, vol: 5e8 + Math.random()*3e9 } };
+      const p = seeds[sym] || 50;
+      const entry = {
+        symbol: sym, bars: {}, dmi: {}, abs: {}, align: {},
+        ticker: { last: p, chg: (Math.random()-0.45)*8, fund: (Math.random()-0.35)*0.0004, oi: 2e8 + Math.random()*2e9, vol: 5e8 + Math.random()*3e9 },
+        oiHist: { chg1h: (Math.random()-0.3)*2.2, chg4h: (Math.random()-0.3)*5.2, chg24h: (Math.random()-0.4)*11 }
+      };
       for (const tf of NATIVE) {
         const len = tf.key === '4h' ? 220 : tf.key === '1d' ? 260 : 120;
         const bars = [];
@@ -702,10 +871,16 @@
         for (let i = 0; i < len; i++) {
           if (i % 35 === 0) drift = (Math.random() - 0.5) * 0.008;
           const o = cur, c = o * (1 + drift + (Math.random() - 0.5) * 0.022);
-          bars.push({ t: now - (len - 1 - i) * tf.hours * HOUR_MS, o, h: Math.max(o,c)*1.008, l: Math.min(o,c)*0.992, c, v: 500 + Math.random()*900, confirm: i < len - 1 });
+          let v = 500 + Math.random() * 900;
+          let h = Math.max(o,c)*1.008, l = Math.min(o,c)*0.992;
+          // Inject realistic absorption/hidden-wall candles occasionally
+          if (i === len - 1 && (sym === 'BTCUSDT' || sym === 'SOLUSDT')) {
+            v = 2900; h = Math.max(o,c)*1.003; l = Math.min(o,c)*0.997;
+          } else if (i % 27 === 0) { v = 2400 + Math.random() * 800; }
+          bars.push({ t: now - (len - 1 - i) * tf.hours * HOUR_MS, o, h, l, c, v, confirm: i < len - 1 });
           cur = c;
         }
-        const scale = p / bars[bars.length - 1].c;
+        const scale = p / bars.at(-1).c;
         bars.forEach(b => { b.o *= scale; b.h *= scale; b.l *= scale; b.c *= scale; });
         entry.bars[tf.key] = bars;
       }
@@ -717,24 +892,24 @@
     demoTimer = setInterval(() => {
       for (const sym of state.symbols) {
         const e = store.get(sym); if (!e) continue;
-        const mult = 1 + (Math.random() - 0.5) * 0.005;
+        const mult = 1 + (Math.random() - 0.5) * 0.004;
         for (const tf of NATIVE) {
           const b = e.bars[tf.key]?.at(-1);
-          if (b) { b.c *= mult; if (b.c > b.h) b.h = b.c; if (b.c < b.l) b.l = b.c; }
+          if (b) { b.c *= mult; if (b.c > b.h) b.h = b.c; if (b.c < b.l) b.l = b.c; b.v += 18; }
         }
         e.ticker.last *= mult;
         recomputeEntry(sym);
       }
       rebuildAlerts();
       renderAll();
-    }, 2000);
+    }, 2500);
   }
 
   // ── Canvas Rendering ──
   function colors() {
     const cs = getComputedStyle(document.documentElement);
     const p = k => cs.getPropertyValue(k).trim();
-    return { bg: p('--surface'), border: p('--border'), fg: p('--fg'), muted: p('--muted'), accent: p('--accent'), bull: p('--bull'), bear: p('--bear') };
+    return { bg: p('--surface'), border: p('--border'), fg: p('--fg'), muted: p('--muted'), accent: p('--accent'), bull: p('--bull'), bear: p('--bear'), warn: p('--warn') };
   }
   function prep(idOrEl) {
     const cv = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
@@ -752,16 +927,22 @@
     if (!entry) return;
     const bars = entry.bars[state.tf] || [];
     const d = entry.dmi[state.tf];
+    const ab = entry.abs[state.tf];
     if (!bars.length || !d) return;
     const c = colors();
     const total = bars.length, count = Math.min(state.barsCount, total), start = total - count;
     const padL = 6, padR = 64, padT = 10, padB = 18;
 
-    // Price canvas
+    // Price + Volume + ◆ Absorption canvas
     const pc = prep('priceCv');
-    const pw = pc.w - padL - padR, ph = pc.h - padT - padB;
-    let lo = Infinity, hi = -Infinity;
-    for (let i = start; i < total; i++) { lo = Math.min(lo, bars[i].l); hi = Math.max(hi, bars[i].h); }
+    const pw = pc.w - padL - padR;
+    const volH = state.showWalls ? 42 : 0;
+    const ph = pc.h - padT - padB - volH;
+    let lo = Infinity, hi = -Infinity, maxV = 1;
+    for (let i = start; i < total; i++) {
+      lo = Math.min(lo, bars[i].l); hi = Math.max(hi, bars[i].h);
+      if (bars[i].v > maxV) maxV = bars[i].v;
+    }
     const mg = (hi - lo) * 0.08 || 1; lo -= mg; hi += mg;
     const xP = i => padL + ((i - start + 0.5) / count) * pw;
     const yP = v => padT + ((hi - v) / (hi - lo)) * ph;
@@ -774,7 +955,22 @@
       pc.ctx.beginPath(); pc.ctx.moveTo(padL, y); pc.ctx.lineTo(pc.w - padR, y); pc.ctx.stroke();
       pc.ctx.fillStyle = c.muted; pc.ctx.fillText(fmtP(val), pc.w - padR + 5, y);
     }
+
     const bw = Math.max(2, Math.min(9, (pw / count) * 0.62));
+    // Volume bars at bottom
+    if (state.showWalls) {
+      const vBase = pc.h - padB;
+      for (let i = start; i < total; i++) {
+        const b = bars[i], x = xP(i);
+        const vh = Math.max(1.5, (b.v / maxV) * (volH - 4));
+        const isWall = ab?.kind[i] && ab.kind[i] !== 'EXPANSION';
+        pc.ctx.fillStyle = isWall
+          ? 'rgba(245, 166, 35, 0.78)'
+          : (b.c >= b.o ? 'rgba(34, 197, 126, 0.28)' : 'rgba(239, 75, 94, 0.28)');
+        pc.ctx.fillRect(x - bw/2, vBase - vh, bw, vh);
+      }
+    }
+
     for (let i = start; i < total; i++) {
       const b = bars[i], x = xP(i), col = b.c >= b.o ? c.bull : c.bear;
       pc.ctx.strokeStyle = col; pc.ctx.lineWidth = 1;
@@ -782,14 +978,23 @@
       pc.ctx.fillStyle = col;
       const yt = yP(Math.max(b.o, b.c)), yb = yP(Math.min(b.o, b.c));
       pc.ctx.fillRect(x - bw/2, yt, bw, Math.max(1.5, yb - yt));
+
+      // ◆ Hidden wall / absorption marker
+      if (state.showWalls && ab?.kind[i] && ab.kind[i] !== 'EXPANSION') {
+        const my = Math.max(padT + 5, yP(b.h) - 10);
+        pc.ctx.fillStyle = c.warn;
+        pc.ctx.beginPath();
+        pc.ctx.moveTo(x, my - 4.5); pc.ctx.lineTo(x + 4, my); pc.ctx.lineTo(x, my + 4.5); pc.ctx.lineTo(x - 4, my);
+        pc.ctx.closePath(); pc.ctx.fill();
+      }
       if (d.flip[i] === 1) {
         pc.ctx.fillStyle = c.bull;
-        pc.ctx.beginPath(); const y = Math.min(pc.h - padB - 3, yP(b.l) + 8);
-        pc.ctx.moveTo(x, y - 5); pc.ctx.lineTo(x - 4, y + 3); pc.ctx.lineTo(x + 4, y + 3); pc.ctx.fill();
+        const y = Math.min(padT + ph - 3, yP(b.l) + 9);
+        pc.ctx.beginPath(); pc.ctx.moveTo(x, y - 5); pc.ctx.lineTo(x - 4, y + 3); pc.ctx.lineTo(x + 4, y + 3); pc.ctx.fill();
       } else if (d.flip[i] === -1) {
         pc.ctx.fillStyle = c.bear;
-        pc.ctx.beginPath(); const y = Math.max(padT + 3, yP(b.h) - 8);
-        pc.ctx.moveTo(x, y + 5); pc.ctx.lineTo(x - 4, y - 3); pc.ctx.lineTo(x + 4, y - 3); pc.ctx.fill();
+        const y = Math.max(padT + 4, yP(b.h) - 9);
+        pc.ctx.beginPath(); pc.ctx.moveTo(x, y + 5); pc.ctx.lineTo(x - 4, y - 3); pc.ctx.lineTo(x + 4, y - 3); pc.ctx.fill();
       }
     }
 
@@ -855,11 +1060,12 @@
       });
     }
     const rb = bars[rIdx];
+    const rvr = ab?.volR[rIdx];
     document.getElementById('readout').innerHTML =
       `<span class="muted">${fmtT(rb.t, state.tf)}</span>` +
       `<span class="bull">+DI ${d.plusDI[rIdx]?.toFixed(1) ?? '—'}</span>` +
       `<span class="bear">−DI ${d.minusDI[rIdx]?.toFixed(1) ?? '—'}</span>` +
-      `<span class="${(d.spread[rIdx]??0)>=0?'bull':'bear'}">Δ ${fmtS(d.spread[rIdx])}</span>`;
+      `${rvr != null ? `<span class="${rvr>=state.volMult?'warn':'muted'}">V ${rvr.toFixed(1)}×</span>` : ''}`;
   }
 
   function drawMini(cv, d) {
@@ -867,7 +1073,7 @@
     const c = colors();
     const n = d.plusDI.length, count = Math.min(44, n), start = n - count;
     let maxDI = 40;
-    for (let i = start; i < n; i++) { maxDI = Math.max(maxDI, d.plusDI[i]||0, d.minusDI[i]||0); }
+    for (let i = start; i < n; i++) maxDI = Math.max(maxDI, d.plusDI[i]||0, d.minusDI[i]||0);
     const x = i => 4 + ((i - start) / Math.max(1, count - 1)) * (w - 8);
     const y = v => 6 + ((maxDI - v) / (maxDI * 2)) * (h - 12);
     const z = y(0);
@@ -905,54 +1111,56 @@
     ['chart','stack','scanner','alerts'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', state.tab !== t));
     document.getElementById('mtfCard').classList.toggle('hidden', state.tab === 'scanner' || state.tab === 'alerts');
 
-    // Pair pills
     const pr = document.getElementById('pairRow');
     pr.innerHTML = state.symbols.map(sym => {
       const e = store.get(sym);
       const cls = e?.align?.bias === 'LONG' ? 'bull' : e?.align?.bias === 'SHORT' ? 'bear' : '';
-      return `<button type="button" class="pair-pill ${sym===state.symbol?'active':''}" data-sym="${sym}"><span class="pdot ${cls}"></span>${sym.replace('USDT','')}<span class="muted mono">${e?.align?.score ?? '—'}/9</span></button>`;
+      return `<button type="button" class="pair-pill ${sym===state.symbol?'active':''}" data-sym="${sym}"><span class="pdot ${cls}"></span>${sym.replace('USDT','')}${e?.align?.walls>0?' <span class="warn">◆</span>':''}<span class="muted mono">${e?.align?.score ?? '—'}/9</span></button>`;
     }).join('');
     pr.querySelectorAll('[data-sym]').forEach(b => b.onclick = () => { state.symbol = b.dataset.sym; state.hoverIdx = -1; renderAll(); });
 
     const entry = store.get(state.symbol);
     if (entry && (state.tab === 'chart' || state.tab === 'stack')) {
       const t = entry.ticker || {};
+      const oi4 = entry.oiHist?.chg4h;
       document.getElementById('tSym').textContent = entry.symbol;
       document.getElementById('tPrice').textContent = `$${fmtP(t.last || entry.bars['1h']?.at(-1)?.c)}`;
       const cEl = document.getElementById('tChg');
-      cEl.textContent = Number.isFinite(t.chg) ? `${t.chg>=0?'+':''}${t.chg.toFixed(2)}%` : '—';
+      cEl.textContent = Number.isFinite(t.chg) ? fmtPct(t.chg) : '—';
       cEl.className = Number.isFinite(t.chg) ? (t.chg>=0?'bull':'bear') : '';
       const fEl = document.getElementById('tFund');
       fEl.textContent = fmtFund(t.fund); fEl.className = Number.isFinite(t.fund) ? (t.fund>=0?'bull':'bear') : '';
       document.getElementById('tOI').textContent = fmtUsd(t.oi);
+      const o4El = document.getElementById('tOI4');
+      o4El.textContent = fmtPct(oi4); o4El.className = Number.isFinite(oi4) ? (oi4>=0?'bull':'bear') : '';
       document.getElementById('tVol').textContent = fmtUsd(t.vol);
 
       const al = entry.align;
       const ab = document.getElementById('alignBadge');
       ab.textContent = al.bias === 'LONG' ? `${al.bull}/9 LONG` : al.bias === 'SHORT' ? `${al.bear}/9 SHORT` : 'MIXED';
       ab.className = `align-badge ${al.bias==='LONG'?'bull':al.bias==='SHORT'?'bear':''}`;
-      document.getElementById('ratioLbl').textContent = `${al.bull}L/${al.bear}S`;
+      document.getElementById('ratioLbl').textContent = `${al.bull}L/${al.bear}S${al.walls?` · ${al.walls}◆`:''}`;
       document.getElementById('gauge').innerHTML = TIMEFRAMES.map(tf => {
         const d = entry.dmi[tf.key];
         return `<div class="gseg ${d?.dir===1?'bull':d?.dir===-1?'bear':''}"></div>`;
       }).join('');
 
       document.getElementById('tfGrid').innerHTML = TIMEFRAMES.map(tf => {
-        const d = entry.dmi[tf.key]; if (!d) return '';
+        const d = entry.dmi[tf.key], abTf = entry.abs[tf.key]; if (!d) return '';
         const pct = Math.min(100, (Math.abs(d.sp)/40)*100);
         return `
-          <button type="button" class="tf-btn ${tf.key===state.tf?'active':''}" data-tf="${tf.key}">
-            <div class="tf-line"><strong>${tf.key}${tf.source==='derived'?'*':''}</strong><span class="${d.dir===1?'bull':d.dir===-1?'bear':'muted'}">${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}${d.isSync?'⇄':''}</span></div>
+          <button type="button" class="tf-btn ${tf.key===state.tf?'active':''} ${abTf?.isHot?'wall':''}" data-tf="${tf.key}">
+            <div class="tf-line"><strong>${tf.key}${tf.source==='derived'?'*':''}</strong><span class="${d.dir===1?'bull':d.dir===-1?'bear':'muted'}">${abTf?.isHot?'<span class="warn">◆</span>':''}${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}${d.isSync?'⇄':''}</span></div>
             <div class="tf-bar"><div class="h r">${d.dir===-1?`<div class="f bear" style="width:${pct}%"></div>`:''}</div><div class="c"></div><div class="h">${d.dir===1?`<div class="f bull" style="width:${pct}%"></div>`:''}</div></div>
-            <div class="tf-line muted" style="margin-top:3px;"><span>${d.p.toFixed(0)}/${d.m.toFixed(0)}</span><span>${d.bsf<999?d.bsf+'b':'—'}</span></div>
+            <div class="tf-line muted" style="margin-top:3px;"><span>${d.p.toFixed(0)}/${d.m.toFixed(0)}</span><span>${(abTf?.lastVR??1).toFixed(1)}×</span></div>
           </button>`;
       }).join('');
       document.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { state.tf = b.dataset.tf; state.hoverIdx = -1; renderAll(); });
     }
 
     if (entry && state.tab === 'chart') {
-      const d = entry.dmi[state.tf];
-      document.getElementById('pLbl').textContent = `${entry.symbol} · ${state.tf.toUpperCase()}`;
+      const d = entry.dmi[state.tf], ab = entry.abs[state.tf];
+      document.getElementById('pLbl').textContent = `${entry.symbol} · ${state.tf.toUpperCase()} · VOL`;
       document.getElementById('dLbl').textContent = state.chartMode === 'mirror' ? 'DMI MIRROR (±DI) · NO ADX' : 'DMI OVERLAY (0–100) · NO ADX';
       document.getElementById('modeMirror').classList.toggle('active', state.chartMode === 'mirror');
       document.getElementById('modeOverlay').classList.toggle('active', state.chartMode === 'overlay');
@@ -968,17 +1176,37 @@
         document.getElementById('stSpread').innerHTML = `<span class="${d.sp>=0?'bull':'bear'}">${fmtS(d.sp, 1)}</span>`;
         document.getElementById('stFlip').textContent = d.bsf < 999 ? `${d.lastFlipDir===1?'L':'S'} · ${d.bsf}b ago` : 'None';
       }
+      if (ab) {
+        const v = oiVerdict(ab.recentKind, entry.oiHist?.chg4h);
+        const wc = document.getElementById('wallCard');
+        wc.classList.toggle('wall-hot', ab.isHot);
+        const wb = document.getElementById('wallBadge');
+        wb.textContent = v.label;
+        wb.className = `align-badge ${v.cls}`;
+        const fillPct = Math.min(100, (ab.recentER / 5) * 100);
+        const ef = document.getElementById('erFill');
+        ef.style.width = `${fillPct}%`;
+        ef.className = `er-fill ${ab.isHot?'hot':''}`;
+        document.getElementById('stVolR').innerHTML = `<span class="${ab.lastVR>=state.volMult?'warn':''}">${ab.lastVR.toFixed(2)}×</span>`;
+        document.getElementById('stRngR').textContent = `${ab.lastRR.toFixed(2)}×`;
+        document.getElementById('stER').innerHTML = `<span class="${ab.isHot?'warn':''}">${ab.recentER.toFixed(2)}</span>`;
+        const o1 = entry.oiHist?.chg1h, o4 = entry.oiHist?.chg4h, o24 = entry.oiHist?.chg24h;
+        document.getElementById('stOI1').innerHTML = `<span class="${Number.isFinite(o1)?(o1>=0?'bull':'bear'):'muted'}">${fmtPct(o1)}</span>`;
+        document.getElementById('stOI4').innerHTML = `<span class="${Number.isFinite(o4)?(o4>=0?'bull':'bear'):'muted'}">${fmtPct(o4)}</span>`;
+        document.getElementById('stOI24').innerHTML = `<span class="${Number.isFinite(o24)?(o24>=0?'bull':'bear'):'muted'}">${fmtPct(o24)}</span>`;
+        document.getElementById('wallNote').textContent = v.note;
+      }
       requestAnimationFrame(() => drawCharts(entry));
     }
 
     if (entry && state.tab === 'stack') {
       const sg = document.getElementById('stackGrid');
       sg.innerHTML = TIMEFRAMES.map(tf => {
-        const d = entry.dmi[tf.key]; if (!d) return '';
-        return `<div class="card" data-stf="${tf.key}" style="cursor:pointer;">
-          <div class="tf-line"><strong style="font-size:13px;">${tf.key}${tf.source==='derived'?'*':''}</strong><span class="${d.dir===1?'bull':d.dir===-1?'bear':'muted'}"><strong>${d.bsf<=2?'★':''}${d.dir===1?'LONG':d.dir===-1?'SHORT':'FLAT'}</strong></span></div>
+        const d = entry.dmi[tf.key], ab = entry.abs[tf.key]; if (!d) return '';
+        return `<div class="card ${ab?.isHot?'wall-hot':''}" data-stf="${tf.key}" style="cursor:pointer;">
+          <div class="tf-line"><strong style="font-size:13px;">${tf.key}${tf.source==='derived'?'*':''} ${ab?.isHot?'<span class="warn">◆</span>':''}</strong><span class="${d.dir===1?'bull':d.dir===-1?'bear':'muted'}"><strong>${d.bsf<=2?'★':''}${d.dir===1?'LONG':d.dir===-1?'SHORT':'FLAT'}</strong></span></div>
           <div class="stack-cv"><canvas data-mcv="${tf.key}"></canvas></div>
-          <div class="tf-line mono"><span class="bull">+DI ${d.p.toFixed(1)}</span><span class="${d.sp>=0?'bull':'bear'}">Δ ${fmtS(d.sp)}</span><span class="bear">−DI ${d.m.toFixed(1)}</span></div>
+          <div class="tf-line mono"><span class="bull">+DI ${d.p.toFixed(1)}</span><span class="${ab?.isHot?'warn':'muted'}">V ${(ab?.lastVR??1).toFixed(1)}×</span><span class="bear">−DI ${d.m.toFixed(1)}</span></div>
         </div>`;
       }).join('');
       sg.querySelectorAll('[data-mcv]').forEach(cv => drawMini(cv, entry.dmi[cv.dataset.mcv]));
@@ -986,38 +1214,72 @@
     }
 
     if (state.tab === 'scanner') {
-      const rows = state.symbols.map(s => store.get(s)).filter(Boolean).sort((a,b) => b.align.score - a.align.score);
-      document.getElementById('scanBody').innerHTML = rows.map(e => `
+      document.querySelectorAll('[data-sfilt]').forEach(b => b.classList.toggle('active', b.dataset.sfilt === state.scanFilter));
+      const rows = state.symbols.map(s => store.get(s)).filter(Boolean).filter(e => {
+        if (state.scanFilter === 'wall') return e.align.walls > 0;
+        if (state.scanFilter === 'aligned') return e.align.score >= 7;
+        return true;
+      }).sort((a, b) => (b.align.walls - a.align.walls) || (b.align.score - a.align.score));
+
+      document.getElementById('scanBody').innerHTML = rows.length ? rows.map(e => {
+        const ab1 = e.abs[state.tf] || e.abs['1h'];
+        const wt = shortWallTag(ab1?.recentKind);
+        const wCls = ab1?.isHot ? 'hot' : (ab1?.recentKind === 'EXPANSION' ? 'brk' : '');
+        const o4 = e.oiHist?.chg4h;
+        return `
         <tr>
           <td class="sticky">${e.symbol}</td>
           <td class="num">$${fmtP(e.ticker?.last)}</td>
           <td class="num ${Number.isFinite(e.ticker?.fund)?(e.ticker.fund>=0?'bull':'bear'):'muted'}">${fmtFund(e.ticker?.fund)}</td>
+          <td class="num ${Number.isFinite(o4)?(o4>=0?'bull':'bear'):'muted'}">${fmtPct(o4)}</td>
+          <td class="num ${(ab1?.lastVR??1)>=state.volMult?'warn':'muted'}">${(ab1?.lastVR??1).toFixed(1)}×</td>
+          <td class="ctr"><span class="wall-tag ${wCls}">${wt}</span></td>
           ${TIMEFRAMES.map(tf => {
-            const d = e.dmi[tf.key]; if (!d) return '<td class="ctr">—</td>';
-            return `<td class="ctr" style="padding:4px 2px;"><button class="cell-b ${d.dir===1?'bull':d.dir===-1?'bear':''} ${d.bsf<=2?'fresh':''}" data-os="${e.symbol}" data-ot="${tf.key}">${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}</button></td>`;
+            const d = e.dmi[tf.key], abt = e.abs[tf.key]; if (!d) return '<td class="ctr">—</td>';
+            return `<td class="ctr" style="padding:4px 2px;"><button class="cell-b ${d.dir===1?'bull':d.dir===-1?'bear':''} ${d.bsf<=2?'fresh':''}" data-os="${e.symbol}" data-ot="${tf.key}">${abt?.isHot?'◆':''}${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}</button></td>`;
           }).join('')}
           <td class="num ${e.align.bias==='LONG'?'bull':e.align.bias==='SHORT'?'bear':'muted'}"><strong>${e.align.score}/9</strong></td>
-        </tr>`).join('');
+        </tr>`;
+      }).join('') : `<tr><td colspan="16" class="ctr muted" style="padding:18px;">No pairs match this filter.</td></tr>`;
       document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { state.symbol = b.dataset.os; state.tf = b.dataset.ot; state.tab = 'chart'; renderAll(); });
     }
 
     if (state.tab === 'alerts') {
+      document.getElementById('feedFlipsBtn').classList.toggle('active', state.feedMode === 'flips');
+      document.getElementById('feedWallsBtn').classList.toggle('active', state.feedMode === 'walls');
       const tfSel = document.getElementById('alertTfSel');
       if (tfSel.options.length <= 1) TIMEFRAMES.forEach(tf => { const o = document.createElement('option'); o.value = tf.key; o.textContent = tf.key; tfSel.appendChild(o); });
-      const list = alerts.filter(a => state.alertTf === 'all' || a.tf === state.alertTf);
-      document.getElementById('alertsList').innerHTML = list.length ? list.slice(0, 40).map(a => `
-        <div class="alert-item" data-as="${a.symbol}" data-at="${a.tf}">
-          <div><strong class="mono ${a.dir==='LONG'?'bull':'bear'}">${a.dir==='LONG'?'▲ LONG':'▼ SHORT'}</strong> <strong class="mono">${a.symbol}</strong> <span class="muted mono">${a.tf}</span></div>
-          <div class="mono muted" style="font-size:11px;">Δ ${fmtS(a.spread)} · ${fmtT(a.t, a.tf)}</div>
-        </div>`).join('') : '<div class="muted">No flips yet.</div>';
+      const box = document.getElementById('alertsList');
+
+      if (state.feedMode === 'flips') {
+        const list = alerts.filter(a => state.alertTf === 'all' || a.tf === state.alertTf);
+        box.innerHTML = list.length ? list.slice(0, 40).map(a => `
+          <div class="alert-item" data-as="${a.symbol}" data-at="${a.tf}">
+            <div><strong class="mono ${a.dir==='LONG'?'bull':'bear'}">${a.dir==='LONG'?'▲ LONG':'▼ SHORT'}</strong> <strong class="mono">${a.symbol}</strong> <span class="muted mono">${a.tf}</span></div>
+            <div class="mono muted" style="font-size:11px;">Δ ${fmtS(a.spread)} · ${fmtT(a.t, a.tf)}</div>
+          </div>`).join('') : '<div class="muted">No flips yet.</div>';
+      } else {
+        const list = wallEvents.filter(w => state.alertTf === 'all' || w.tf === state.alertTf);
+        box.innerHTML = list.length ? list.slice(0, 40).map(w => {
+          const v = oiVerdict(w.kind, w.oi4h);
+          return `
+          <div class="alert-item wall" data-as="${w.symbol}" data-at="${w.tf}">
+            <div><strong class="mono warn">◆ ${v.label}</strong> <strong class="mono">${w.symbol}</strong> <span class="muted mono">${w.tf}</span></div>
+            <div class="mono muted" style="font-size:11px;">V ${w.vr.toFixed(1)}× · E/R ${w.er.toFixed(1)} · ${fmtT(w.t, w.tf)}</div>
+          </div>`;
+        }).join('') : '<div class="muted">No absorption or hidden-wall spikes detected under current threshold.</div>';
+      }
       document.querySelectorAll('[data-as]').forEach(el => el.onclick = () => { state.symbol = el.dataset.as; state.tf = el.dataset.at; state.tab = 'chart'; renderAll(); });
     }
   }
 
   // ── Events ──
   document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; renderAll(); });
+  document.querySelectorAll('[data-sfilt]').forEach(b => b.onclick = () => { state.scanFilter = b.dataset.sfilt; renderAll(); });
   document.getElementById('modeMirror').onclick = () => { state.chartMode = 'mirror'; renderAll(); };
   document.getElementById('modeOverlay').onclick = () => { state.chartMode = 'overlay'; renderAll(); };
+  document.getElementById('feedFlipsBtn').onclick = () => { state.feedMode = 'flips'; renderAll(); };
+  document.getElementById('feedWallsBtn').onclick = () => { state.feedMode = 'walls'; renderAll(); };
   document.getElementById('retryLiveBtn').onclick = () => bootLive();
   document.getElementById('startDemoBtn').onclick = () => startDemo();
   document.getElementById('alertTfSel').onchange = e => { state.alertTf = e.target.value; renderAll(); };
@@ -1033,21 +1295,29 @@
   document.getElementById('openSettingsBtn').onclick = () => {
     document.getElementById('lenInput').value = state.dmiLen;
     document.getElementById('lenVal').textContent = state.dmiLen;
+    document.getElementById('volMultInput').value = state.volMult;
+    document.getElementById('volMultVal').textContent = `${state.volMult.toFixed(2)}×`;
     document.getElementById('thSel').value = String(state.threshold);
     document.getElementById('ruleSel').value = state.rule;
     document.getElementById('barsSel').value = String(state.barsCount);
+    document.getElementById('showWallChk').checked = state.showWalls;
     modal.classList.remove('hidden');
   };
   document.getElementById('lenInput').oninput = e => { document.getElementById('lenVal').textContent = e.target.value; };
+  document.getElementById('volMultInput').oninput = e => { document.getElementById('volMultVal').textContent = `${Number(e.target.value).toFixed(2)}×`; };
   document.getElementById('closeSettingsBtn').onclick = () => modal.classList.add('hidden');
   document.getElementById('doneSettingsBtn').onclick = () => {
     state.dmiLen = Number(document.getElementById('lenInput').value);
+    state.volMult = Number(document.getElementById('volMultInput').value);
     state.threshold = Number(document.getElementById('thSel').value);
     state.rule = document.getElementById('ruleSel').value;
     state.barsCount = Number(document.getElementById('barsSel').value);
+    state.showWalls = document.getElementById('showWallChk').checked;
     localStorage.setItem('dmi_len', state.dmiLen);
+    localStorage.setItem('dmi_vol_mult', state.volMult);
     localStorage.setItem('dmi_th', state.threshold);
     localStorage.setItem('dmi_rule', state.rule);
+    localStorage.setItem('dmi_show_walls', state.showWalls);
     state.symbols.forEach(recomputeEntry);
     rebuildAlerts();
     modal.classList.add('hidden');
