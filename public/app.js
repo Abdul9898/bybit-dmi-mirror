@@ -27,11 +27,13 @@ const state = {
   hoverIdx: -1,
   snapshot: null,        // latest /api/state
   candles: null,         // latest /api/candles for active (symbol, tf)
+  footprint: null,       // latest /api/footprint for active symbol
   wsOpen: false
 };
 
 let ws = null;
 let candleFetchTimer = null;
+let footprintPollTimer = null;
 const seenToastKeys = new Set();
 
 // ── Formatting ──
@@ -128,6 +130,32 @@ async function fetchCandles() {
     if (state.tab === 'chart') renderChartArea();
   } catch (err) {
     console.error('Candle fetch failed:', err);
+  }
+}
+
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function fmtUsdSigned(v) {
+  if (!Number.isFinite(v) || v === 0) return '$0';
+  const sign = v > 0 ? '+' : '−';
+  return `${sign}${fmtUsdCompact(Math.abs(v))}`;
+}
+
+async function fetchFootprint() {
+  if (!state.symbol) return;
+  try {
+    const res = await fetch(`/api/footprint?symbol=${encodeURIComponent(state.symbol)}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    state.footprint = await res.json();
+    if (state.tab === 'footprint') renderFootprint();
+  } catch (err) {
+    console.error('Footprint fetch failed:', err);
   }
 }
 
@@ -300,8 +328,9 @@ function renderTabs() {
   document.getElementById('view-chart').classList.toggle('hidden', state.tab !== 'chart');
   document.getElementById('view-stack').classList.toggle('hidden', state.tab !== 'stack');
   document.getElementById('view-scanner').classList.toggle('hidden', state.tab !== 'scanner');
+  document.getElementById('view-footprint').classList.toggle('hidden', state.tab !== 'footprint');
   document.getElementById('view-alerts').classList.toggle('hidden', state.tab !== 'alerts');
-  document.getElementById('mtfStripSection').classList.toggle('hidden', state.tab === 'scanner' || state.tab === 'alerts');
+  document.getElementById('mtfStripSection').classList.toggle('hidden', state.tab === 'scanner' || state.tab === 'alerts' || state.tab === 'footprint');
 }
 
 function renderPairStrip() {
@@ -329,6 +358,7 @@ function renderPairStrip() {
       state.symbol = btn.dataset.sym;
       state.hoverIdx = -1;
       fetchCandles();
+      if (state.tab === 'footprint') fetchFootprint();
       renderAll();
     });
   });
@@ -812,13 +842,16 @@ function renderScanner() {
   document.getElementById('scannerSummary').textContent = `${list.length} / ${pairs.length} Bybit USDT perps · DMI(${state.snapshot?.dmiOpts?.len || 14})`;
   const body = document.getElementById('scannerBody');
   if (list.length === 0) {
-    body.innerHTML = `<tr><td colspan="16" class="ctr muted" style="padding:20px;">No pairs match this filter.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="18" class="ctr muted" style="padding:20px;">No pairs match this filter.</td></tr>`;
     return;
   }
 
   body.innerHTML = list.map(p => {
     const chg = p.ticker?.price24hPcnt;
     const fr = p.ticker?.fundingRate;
+    const oi4 = p.oi?.oiChg4h;
+    const anom = p.anomaly || { score: 0, label: 'NORMAL' };
+    const anomCls = anom.score >= 70 ? 'text-bear' : anom.score >= 45 ? 'text-warn' : 'muted';
     const cells = TIMEFRAMES.map(tf => {
       const d = p.tfs[tf.key];
       if (!d) return `<td class="ctr muted">—</td>`;
@@ -841,7 +874,9 @@ function renderScanner() {
         <td class="num ${Number.isFinite(chg) ? (chg >= 0 ? 'text-bull' : 'text-bear') : 'muted'}">${Number.isFinite(chg) ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%` : '—'}</td>
         <td class="num ${Number.isFinite(fr) ? (fr >= 0 ? 'text-bull' : 'text-bear') : 'muted'}">${fmtFunding(fr)}</td>
         <td class="num muted">${fmtUsdCompact(p.ticker?.openInterestValue)}</td>
+        <td class="num ${Number.isFinite(oi4) ? (oi4 >= 0 ? 'text-bull' : 'text-bear') : 'muted'}">${Number.isFinite(oi4) ? `${oi4 >= 0 ? '+' : ''}${oi4.toFixed(2)}%` : '—'}</td>
         ${cells}
+        <td class="num ${anomCls}" title="${escHtml((anom.drivers || []).join(' · '))}">${anom.score}</td>
         <td class="num ${alignCls}"><strong>${p.align.score}/9 ${p.align.bias}</strong></td>
         <td class="ctr"><button type="button" class="rm-btn" data-rm="${p.symbol}" title="Remove ${p.symbol}">×</button></td>
       </tr>`;
@@ -863,6 +898,131 @@ function renderScanner() {
       await fetch(`/api/symbols/${encodeURIComponent(btn.dataset.rm)}`, { method: 'DELETE' });
     });
   });
+}
+
+function renderFootprint() {
+  const sym = state.symbol || 'BTCUSDT';
+  document.getElementById('fpSymbolLabel').textContent = sym;
+  const fp = state.footprint;
+  if (!fp || fp.symbol !== sym) return;
+
+  // 1. Block / RPI / Basis
+  const b = fp.basis || {};
+  const psEl = document.getElementById('fpPerpSpot');
+  psEl.textContent = b.perpSpotBps == null ? '—' : `${b.perpSpotBps >= 0 ? '+' : ''}${b.perpSpotBps.toFixed(1)} bps`;
+  psEl.className = `mono-num ${b.perpSpotBps == null ? '' : b.perpSpotBps >= 0 ? 'text-bull' : 'text-bear'}`;
+  const miEl = document.getElementById('fpMarkIdx');
+  miEl.textContent = b.markIndexBps == null ? '—' : `${b.markIndexBps >= 0 ? '+' : ''}${b.markIndexBps.toFixed(1)} bps`;
+  miEl.className = `mono-num ${b.markIndexBps == null ? '' : b.markIndexBps >= 0 ? 'text-bull' : 'text-bear'}`;
+  document.getElementById('fpBasisRegime').textContent = (b.regime || 'BALANCED').replace(/_/g, ' ');
+
+  const tf = fp.tradeFlow || {};
+  document.getElementById('fpCvd').textContent = `${fmtUsdSigned(tf.cvd5m)} / ${fmtUsdSigned(tf.cvd1h)}`;
+  document.getElementById('fpBlockVol').textContent = fmtUsdCompact(tf.blockVol1h);
+  document.getElementById('fpRpiVol').textContent = fmtUsdCompact(tf.rpiVol1h);
+
+  const printsEl = document.getElementById('fpPrintsFeed');
+  const prints = tf.recentPrints || [];
+  printsEl.innerHTML = prints.length === 0
+    ? `<span class="muted mono-sm">Listening to live Bybit publicTrade… (no BT/RPI/large prints yet)</span>`
+    : prints.slice(0, 12).map(p => `
+      <div class="fp-row">
+        <span class="fp-pill ${p.kind === 'BLOCK' ? 'high' : p.kind === 'RPI' ? 'warn' : 'info'}">${escHtml(p.kind)}</span>
+        <span class="mono-sm ${p.side === 'Buy' ? 'text-bull' : 'text-bear'}"><strong>${escHtml(p.side.toUpperCase())}</strong> ${fmtUsdCompact(p.usd)}</span>
+        <span class="mono-num muted">$${fmtPrice(p.price)}</span>
+        <span class="mono-sm muted">${new Date(p.t).toISOString().slice(11, 19)}</span>
+      </div>`).join('');
+
+  // 2. Book Walls, Reloads & Absorption
+  const ab1 = fp.absorption?.['1h'];
+  const ab4 = fp.absorption?.['4h'];
+  const oi = fp.oi || {};
+  const ob = fp.orderbook;
+  document.getElementById('fpAbs1h').textContent = ab1?.state ? `${ab1.state.replace(/_/g, ' ')} (${ab1.volRatio}×)` : `NORMAL (${ab1?.volRatio ?? 1}×)`;
+  document.getElementById('fpOiVerdict').textContent = ab1?.verdict || 'NORMAL';
+  const pctTxt = v => Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${v.toFixed(1)}%` : '—';
+  document.getElementById('fpOiDeltas').textContent = `${pctTxt(oi.oiChg1h)} / ${pctTxt(oi.oiChg4h)} / ${pctTxt(oi.oiChg24h)}`;
+  const imb = ob?.imbalance05?.ratio;
+  const imbEl = document.getElementById('fpObImb');
+  imbEl.textContent = imb == null ? '—' : `${imb >= 0 ? '+' : ''}${(imb * 100).toFixed(1)}%`;
+  imbEl.className = `mono-num ${imb == null ? '' : imb >= 0 ? 'text-bull' : 'text-bear'}`;
+  document.getElementById('fpObSpread').textContent = ob?.spreadBps == null ? '—' : `${ob.spreadBps.toFixed(2)}`;
+  document.getElementById('fpEr4h').textContent = ab4 ? `${ab4.effortResult.toFixed(2)}` : '—';
+
+  const wallsEl = document.getElementById('fpWallsFeed');
+  const wallEvents = (ob?.events || []).slice(0, 5);
+  const topWalls = (ob?.walls || []).slice(0, 6);
+  const rows = [
+    ...wallEvents.map(e => `
+      <div class="fp-row">
+        <span class="fp-pill ${e.kind.startsWith('RELOAD') ? 'warn' : 'high'}">${escHtml(e.kind.replace('_', ' '))}</span>
+        <span class="mono-num">$${fmtPrice(e.price)}</span>
+        <span class="muted mono-sm">${fmtUsdCompact(e.executedUsd)} fill / ${fmtUsdCompact(e.curUsd)} left</span>
+      </div>`),
+    ...topWalls.map(w => `
+      <div class="fp-row">
+        <span class="fp-pill ${w.side === 'BID' ? 'bull' : 'high'}">${escHtml(w.side)} ${w.mult}×</span>
+        <span class="mono-num">$${fmtPrice(w.price)} <span class="muted">(${w.distPct >= 0 ? '+' : ''}${w.distPct}%)</span></span>
+        <span class="mono-num">${fmtUsdCompact(w.usd)}</span>
+      </div>`)
+  ];
+  wallsEl.innerHTML = rows.length ? rows.join('') : `<span class="muted mono-sm">Waiting for L2 orderbook snapshot…</span>`;
+
+  // 3. Liquidations & Estimated Clusters
+  const liq = fp.liquidations || {};
+  document.getElementById('fpLongLiq').textContent = fmtUsdCompact(liq.longLiq1h);
+  document.getElementById('fpShortLiq').textContent = fmtUsdCompact(liq.shortLiq1h);
+  document.getElementById('fpLiqRegime').textContent = (liq.dominant || 'QUIET').replace(/_/g, ' ');
+  document.getElementById('fpLsRatio').textContent = fp.lsRatio
+    ? `${(fp.lsRatio.buyRatio * 100).toFixed(1)}L / ${(fp.lsRatio.sellRatio * 100).toFixed(1)}S`
+    : '—';
+
+  const clEl = document.getElementById('fpClustersList');
+  const zones = fp.liqClusters?.zones || [];
+  clEl.innerHTML = zones.length === 0
+    ? `<span class="muted mono-sm">Insufficient 1h history for cluster estimate.</span>`
+    : zones.map(z => {
+      const isShort = z.side === 'SHORT_LIQ';
+      return `
+        <div class="fp-cluster-row">
+          <span class="mono-num ${isShort ? 'text-bull' : 'text-bear'}">$${fmtPrice(z.price)}</span>
+          <span class="mono-sm muted">${z.pct >= 0 ? '+' : ''}${z.pct}%</span>
+          <div class="fp-cluster-track"><div class="fp-cluster-fill ${isShort ? 'short' : 'long'}" style="width:${Math.max(8, Math.round(z.intensity * 100))}%"></div></div>
+          <span class="mono-num" style="text-align:right;">${fmtUsdCompact(z.estUsd)}</span>
+        </div>`;
+    }).join('');
+
+  const liqFeedEl = document.getElementById('fpLiqFeed');
+  const recentLiq = liq.recent || [];
+  liqFeedEl.innerHTML = recentLiq.length === 0
+    ? `<span class="muted mono-sm">Listening to allLiquidation stream…</span>`
+    : recentLiq.slice(0, 8).map(e => `
+      <div class="fp-row">
+        <span class="fp-pill ${e.liqSide === 'LONG' ? 'high' : 'bull'}">${e.liqSide} LIQ</span>
+        <span class="mono-num">${fmtUsdCompact(e.usd)} @ $${fmtPrice(e.price)}</span>
+        <span class="mono-sm muted">${new Date(e.t).toISOString().slice(11, 19)}</span>
+      </div>`).join('');
+
+  // 4. Anomalies & Official Announcements
+  const an = fp.anomaly || { score: 0, label: 'NORMAL', drivers: [] };
+  const scEl = document.getElementById('fpAnomalyScore');
+  scEl.textContent = an.score;
+  scEl.className = `fp-score mono-num ${an.score >= 70 ? 'text-bear' : an.score >= 45 ? 'text-warn' : ''}`;
+  document.getElementById('fpAnomalyLabel').innerHTML = `<strong>${escHtml((an.label || 'NORMAL').replace(/_/g, ' '))}</strong>`;
+  document.getElementById('fpAnomalyDrivers').textContent = (an.drivers && an.drivers.length) ? an.drivers.join(' · ') : 'No unusual activity detected';
+
+  const newsEl = document.getElementById('fpNewsFeed');
+  const news = fp.announcements || state.snapshot?.announcements || [];
+  newsEl.innerHTML = news.length === 0
+    ? `<span class="muted mono-sm">No official announcements loaded yet.</span>`
+    : news.slice(0, 10).map(n => `
+      <a class="fp-row fp-row-link" href="${escHtml(n.url || '#')}" target="_blank" rel="noopener noreferrer">
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;">
+          <span class="fp-pill ${escHtml(n.severity || 'info')}">${escHtml(n.catalystTag || 'NOTICE')}</span>
+          <span class="mono-sm muted">${new Date(n.ts).toISOString().slice(0, 16).replace('T', ' ')}</span>
+        </div>
+        <div>${escHtml(n.title)}</div>
+      </a>`).join('');
 }
 
 function renderAlerts() {
@@ -928,6 +1088,8 @@ function renderAll() {
     requestAnimationFrame(() => renderStack(pair));
   } else if (state.tab === 'scanner') {
     renderScanner();
+  } else if (state.tab === 'footprint') {
+    renderFootprint();
   } else if (state.tab === 'alerts') {
     renderAlerts();
   }
@@ -957,10 +1119,29 @@ function bindHover(id) {
 }
 
 // ── Event Bindings ──
+function syncFootprintPolling() {
+  if (footprintPollTimer) {
+    clearInterval(footprintPollTimer);
+    footprintPollTimer = null;
+  }
+  if (state.tab === 'footprint') {
+    fetchFootprint();
+    footprintPollTimer = setInterval(() => {
+      if (state.tab === 'footprint') fetchFootprint();
+    }, 10000);
+  }
+}
+
 function bindEvents() {
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => { state.tab = btn.dataset.tab; renderAll(); });
+    btn.addEventListener('click', () => {
+      state.tab = btn.dataset.tab;
+      syncFootprintPolling();
+      renderAll();
+    });
   });
+
+  document.getElementById('fpRefreshBtn').addEventListener('click', () => fetchFootprint());
 
   document.getElementById('themeToggleBtn').addEventListener('click', () => {
     const cur = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -1022,6 +1203,7 @@ function bindEvents() {
         input.value = '';
         state.symbol = data.pair.symbol;
         fetchCandles();
+        if (state.tab === 'footprint') fetchFootprint();
       }
     } finally {
       input.disabled = false;

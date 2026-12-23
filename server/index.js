@@ -104,6 +104,13 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, data);
     }
 
+    if (p === '/api/footprint' && req.method === 'GET') {
+      const symbol = url.searchParams.get('symbol') || config.symbols[0] || 'BTCUSDT';
+      const data = store.getFootprint(symbol);
+      if (!data) return sendJson(res, 404, { error: `No footprint data for ${symbol}` });
+      return sendJson(res, 200, data);
+    }
+
     if (p === '/api/config' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const updated = await store.updateDmiConfig({

@@ -181,19 +181,28 @@
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
       background: var(--surface);
       border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(4, 1fr);
-      padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-      gap: 4px;
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      gap: 2px;
     }
     .nav-btn {
       border: 0; background: transparent; color: var(--muted);
-      border-radius: 8px; padding: 6px 4px;
-      font-size: 11px; font-weight: 600;
+      border-radius: 8px; padding: 6px 2px;
+      font-size: 10.5px; font-weight: 600;
       display: flex; flex-direction: column; align-items: center; gap: 2px;
       cursor: pointer; min-height: 46px; justify-content: center;
     }
     .nav-btn.active { color: var(--accent); background: var(--surface-2); }
-    .nav-ico { font-size: 16px; line-height: 1; }
+    .nav-ico { font-size: 15px; line-height: 1; }
+    .fp-tag { font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+    .fp-tag.warn { color: var(--warn); border-color: var(--warn); }
+    .fp-tag.bear { color: var(--bear); border-color: var(--bear); }
+    .fp-tag.bull { color: var(--bull); border-color: var(--bull); }
+    .fp-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 6px; background: var(--surface-2); font-size: 11px; }
+    .fp-cluster { display: grid; grid-template-columns: 70px 44px 1fr 56px; align-items: center; gap: 6px; font-size: 11px; }
+    .fp-ctrack { height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+    .fp-cfill { height: 100%; border-radius: 4px; }
+    .fp-note { font-size: 11px; color: var(--muted); line-height: 1.35; margin: 4px 0 8px; }
 
     .modal-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.55); display: flex; align-items: flex-end; justify-content: center; }
     .sheet { width: 100%; max-width: 520px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px 16px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
@@ -374,6 +383,65 @@
         <div id="alertsList"></div>
       </div>
     </section>
+    <!-- TAB 5: PUBLIC FOOTPRINT PROXIES -->
+    <section id="tab-footprint" class="hidden">
+      <div class="card" style="border-left:3px solid var(--warn);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong class="mono" style="font-size:12.5px;">Public Proxies · <span id="fpSym">BTCUSDT</span></strong>
+          <button id="fpRefreshBtn" class="btn" type="button" style="padding:4px 8px;font-size:11px;">Refresh</button>
+        </div>
+        <div class="fp-note">OTC/RFQ books, exact iceberg sizes, MM inventory &amp; insider news are <strong>genuinely invisible</strong>. These cards strictly show real public Bybit V5 footprints &amp; estimates.</div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong class="mono" style="font-size:12.5px;">Block / RPI / Basis</strong>
+          <span class="fp-tag warn">OTC PROXY</span>
+        </div>
+        <div class="stat-grid" style="margin-top:8px;">
+          <div><div class="stat-k">Perp − Spot</div><div id="fpBasis" class="stat-v">—</div></div>
+          <div><div class="stat-k">Mark − Idx</div><div id="fpMarkIdx" class="stat-v">—</div></div>
+          <div><div class="stat-k">CVD (1h)</div><div id="fpCvd" class="stat-v">—</div></div>
+          <div><div class="stat-k">Block / RPI</div><div id="fpBtRpi" class="stat-v">—</div></div>
+        </div>
+        <div id="fpPrints" style="display:flex;flex-direction:column;gap:4px;margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong class="mono" style="font-size:12.5px;">L2 Walls &amp; Reloads</strong>
+          <span class="fp-tag warn">ICEBERG PROXY</span>
+        </div>
+        <div class="stat-grid" style="margin-top:8px;">
+          <div><div class="stat-k">Imb ±0.5%</div><div id="fpImb" class="stat-v">—</div></div>
+          <div><div class="stat-k">Spread</div><div id="fpSpread" class="stat-v">—</div></div>
+        </div>
+        <div id="fpWalls" style="display:flex;flex-direction:column;gap:4px;margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong class="mono" style="font-size:12.5px;">Liquidations &amp; L/S</strong>
+          <span class="fp-tag bear">ESTIMATE</span>
+        </div>
+        <div class="stat-grid" style="margin-top:8px;">
+          <div><div class="stat-k">Long Liq 1h</div><div id="fpLongLiq" class="stat-v bear">—</div></div>
+          <div><div class="stat-k">Short Liq 1h</div><div id="fpShortLiq" class="stat-v bull">—</div></div>
+          <div><div class="stat-k">L/S Ratio</div><div id="fpLs" class="stat-v">—</div></div>
+        </div>
+        <div id="fpClusters" style="display:flex;flex-direction:column;gap:4px;margin-top:8px;"></div>
+        <div id="fpLiqs" style="display:flex;flex-direction:column;gap:4px;margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong class="mono" style="font-size:12.5px;">Anomalies &amp; Notices</strong>
+          <span class="fp-tag">PUBLIC ONLY</span>
+        </div>
+        <div id="fpAnom" class="mono" style="font-size:12px;margin:8px 0;">—</div>
+        <div id="fpNews" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+    </section>
   </div>
 
   <!-- Android Bottom Nav -->
@@ -381,6 +449,7 @@
     <button class="nav-btn active" data-tab="chart" type="button"><span class="nav-ico">📈</span><span>Chart</span></button>
     <button class="nav-btn" data-tab="stack" type="button"><span class="nav-ico">▤</span><span>9-TF</span></button>
     <button class="nav-btn" data-tab="scanner" type="button"><span class="nav-ico">▦</span><span>Scan</span></button>
+    <button class="nav-btn" data-tab="footprint" type="button"><span class="nav-ico">👁</span><span>Proxy</span></button>
     <button class="nav-btn" data-tab="alerts" type="button"><span class="nav-ico">⚡</span><span>Alerts</span></button>
   </nav>
 
@@ -724,8 +793,26 @@
     throw lastErr || new Error('Network error');
   }
 
+  const spotMap = new Map();
+  const fpStore = new Map(); // sym -> { ob, prevWalls, obEvents, ls, liqs, trades, prints, pVol }
+  let announcements = [];
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const ensureFP = sym => {
+    let f = fpStore.get(sym);
+    if (!f) { f = { ob: null, prevWalls: [], obEvents: [], ls: null, liqs: [], buy1h: 0, sell1h: 0, block1h: 0, rpi1h: 0, prints: [], pVol: new Map() }; fpStore.set(sym, f); }
+    return f;
+  };
+  const fmtSignedUsd = v => !Number.isFinite(v) || v === 0 ? '$0' : `${v > 0 ? '+' : '−'}${fmtUsd(Math.abs(v))}`;
+
   async function refreshTickers() {
-    const res = await bybitFetch('/v5/market/tickers?category=linear');
+    const [res, spRes] = await Promise.all([
+      bybitFetch('/v5/market/tickers?category=linear'),
+      bybitFetch('/v5/market/tickers?category=spot').catch(() => null)
+    ]);
+    if (Array.isArray(spRes?.list)) {
+      spotMap.clear();
+      for (const s of spRes.list) if (s.symbol?.endsWith('USDT')) spotMap.set(s.symbol, Number(s.lastPrice || 0));
+    }
     const list = (res.list || []).filter(t => t.symbol && t.symbol.endsWith('USDT'));
     allPerpSymbols = list.sort((a, b) => Number(b.turnover24h || 0) - Number(a.turnover24h || 0)).slice(0, 80).map(t => t.symbol);
     document.getElementById('perpList').innerHTML = allPerpSymbols.map(s => `<option value="${s}"></option>`).join('');
@@ -735,6 +822,9 @@
       if (e && t) {
         e.ticker = {
           last: Number(t.lastPrice || 0),
+          mark: Number(t.markPrice || t.lastPrice || 0),
+          index: Number(t.indexPrice || 0),
+          spot: spotMap.get(sym) || 0,
           chg: Number(t.price24hPcnt || 0) * 100,
           fund: Number(t.fundingRate || 0),
           oi: Number(t.openInterestValue || 0),
@@ -762,6 +852,55 @@
     }
   }
 
+  async function refreshFootprint(sym) {
+    const f = ensureFP(sym);
+    try {
+      const [ob, ls, ann] = await Promise.all([
+        bybitFetch(`/v5/market/orderbook?category=linear&symbol=${encodeURIComponent(sym)}&limit=50`).catch(() => null),
+        bybitFetch(`/v5/market/account-ratio?category=linear&symbol=${encodeURIComponent(sym)}&period=1h&limit=6`).catch(() => null),
+        bybitFetch('/v5/announcements/index?locale=en-US&limit=10').catch(() => null)
+      ]);
+      if (ob?.b?.length && ob?.a?.length) {
+        const bids = ob.b.map(([p, q]) => [Number(p), Number(q)]).filter(([p, q]) => p > 0 && q > 0);
+        const asks = ob.a.map(([p, q]) => [Number(p), Number(q)]).filter(([p, q]) => p > 0 && q > 0);
+        const mid = (bids[0][0] + asks[0][0]) / 2;
+        const spreadBps = ((asks[0][0] - bids[0][0]) / mid) * 10000;
+        const sizes = [...bids, ...asks].map(([p, q]) => p * q).sort((a, b) => a - b);
+        const med = sizes[Math.floor(sizes.length / 2)] || 0;
+        const cutoff = Math.max(med * 3, 25000);
+        let bUsd = 0, aUsd = 0;
+        const bMap = new Map(), aMap = new Map(), walls = [];
+        for (const [p, q] of bids) { const u = p * q; bMap.set(p, u); if (p >= mid * 0.995) bUsd += u; if (u >= cutoff) walls.push({ side: 'BID', p, u, mult: med > 0 ? u / med : 0, dist: ((p - mid) / mid) * 100 }); }
+        for (const [p, q] of asks) { const u = p * q; aMap.set(p, u); if (p <= mid * 1.005) aUsd += u; if (u >= cutoff) walls.push({ side: 'ASK', p, u, mult: med > 0 ? u / med : 0, dist: ((p - mid) / mid) * 100 }); }
+        walls.sort((a, b) => b.u - a.u);
+        const now = Date.now();
+        for (const pw of f.prevWalls) {
+          const cur = (pw.side === 'BID' ? bMap : aMap).get(pw.p) || 0;
+          const pv = f.pVol.get(pw.p);
+          const exec = pv && now - pv.ts < 25000 ? pv.u : 0;
+          if (exec >= pw.u * 0.25 && cur >= pw.u * 0.75) f.obEvents.unshift({ t: now, kind: `RELOAD ${pw.side}`, p: pw.p, u: cur, exec });
+          else if (cur <= pw.u * 0.25 && exec < pw.u * 0.2 && Math.abs(pw.dist) <= 1.2) f.obEvents.unshift({ t: now, kind: `PULL ${pw.side}`, p: pw.p, u: cur, exec });
+        }
+        f.obEvents = f.obEvents.slice(0, 10);
+        f.prevWalls = walls.slice(0, 8);
+        f.ob = { mid, spreadBps, imb05: (bUsd + aUsd) > 0 ? (bUsd - aUsd) / (bUsd + aUsd) : 0, walls: walls.slice(0, 6) };
+      }
+      if (ls?.list?.length) {
+        const latest = [...ls.list].sort((a, b) => Number(a.timestamp) - Number(b.timestamp)).at(-1);
+        f.ls = { buy: Number(latest.buyRatio), sell: Number(latest.sellRatio) };
+      }
+      if (ann?.list?.length) {
+        announcements = ann.list.map(x => {
+          const title = String(x.title || '');
+          const low = title.toLowerCase();
+          const tag = /delist|sunset|hack|exploit|incident/.test(low) ? 'DELIST/RISK' : /listing|will list|launch/.test(low) ? 'LISTING' : /maintenance|risk limit|leverage|margin/.test(low) ? 'PARAM' : 'NOTICE';
+          const cls = tag === 'DELIST/RISK' ? 'bear' : tag === 'NOTICE' ? '' : 'warn';
+          return { title, url: x.url || '', ts: Number(x.publishTime || x.dateTimestamp || Date.now()), tag, cls };
+        });
+      }
+    } catch { /* ignore transient error */ }
+  }
+
   async function loadSymbolLive(sym) {
     const entry = { symbol: sym, bars: {}, dmi: {}, abs: {}, align: { bull: 0, bear: 0, fresh: 0, walls: 0, score: 0, bias: 'MIXED' }, ticker: store.get(sym)?.ticker || null, oiHist: null };
     await Promise.all(NATIVE.map(async tf => {
@@ -786,14 +925,51 @@
       ws.addEventListener('open', () => {
         state.wsConnected = true;
         const topics = [];
-        for (const sym of state.symbols) for (const tf of NATIVE) topics.push(`kline.${tf.interval}.${sym}`);
+        for (const sym of state.symbols) {
+          for (const tf of NATIVE) topics.push(`kline.${tf.interval}.${sym}`);
+          topics.push(`allLiquidation.${sym}`);
+          topics.push(`publicTrade.${sym}`);
+        }
         for (let i = 0; i < topics.length; i += 10) ws.send(JSON.stringify({ op: 'subscribe', args: topics.slice(i, i + 10) }));
         pingTimer = setInterval(() => { if (ws?.readyState === 1) ws.send(JSON.stringify({ op: 'ping' })); }, 20000);
         renderStatus();
       });
       ws.addEventListener('message', ev => {
         const msg = JSON.parse(ev.data);
-        if (!msg.topic?.startsWith('kline.') || !Array.isArray(msg.data)) return;
+        if (!msg.topic || !Array.isArray(msg.data)) return;
+        if (msg.topic.startsWith('allLiquidation.')) {
+          const sym = msg.topic.slice('allLiquidation.'.length);
+          const f = ensureFP(sym);
+          for (const it of msg.data) {
+            const p = Number(it.p || 0), v = Number(it.v || 0);
+            if (p > 0 && v > 0) f.liqs.unshift({ t: Number(it.T || Date.now()), side: it.S === 'Buy' ? 'LONG' : 'SHORT', p, usd: p * v });
+          }
+          const cut = Date.now() - 3600000;
+          f.liqs = f.liqs.filter(x => x.t >= cut).slice(0, 40);
+          return;
+        }
+        if (msg.topic.startsWith('publicTrade.')) {
+          const sym = msg.topic.slice('publicTrade.'.length);
+          const f = ensureFP(sym);
+          const th = sym.startsWith('BTC') ? 200000 : sym.startsWith('ETH') ? 120000 : 60000;
+          const now = Date.now();
+          for (const tr of msg.data) {
+            const p = Number(tr.p || 0), v = Number(tr.v || 0), u = p * v;
+            if (p <= 0 || v <= 0) continue;
+            if (tr.S === 'Buy') f.buy1h += u; else f.sell1h += u;
+            if (tr.BT) f.block1h += u;
+            if (tr.RPI) f.rpi1h += u;
+            const pv = f.pVol.get(p);
+            if (!pv || now - pv.ts > 30000) f.pVol.set(p, { u, ts: now }); else { pv.u += u; pv.ts = now; }
+            if (tr.BT || tr.RPI || u >= th) {
+              f.prints.unshift({ t: Number(tr.T || now), side: tr.S, p, usd: u, kind: tr.BT ? 'BLOCK' : tr.RPI ? 'RPI' : 'LARGE' });
+            }
+          }
+          if (f.prints.length > 20) f.prints.length = 20;
+          if (f.pVol.size > 300) { for (const [k, v] of f.pVol.entries()) if (now - v.ts > 30000) f.pVol.delete(k); }
+          return;
+        }
+        if (!msg.topic.startsWith('kline.')) return;
         const [, interval, sym] = msg.topic.split('.');
         const tfKey = INT_TO_TF.get(interval);
         const entry = store.get(sym);
@@ -837,9 +1013,11 @@
       tickerTimer = setInterval(async () => {
         await refreshTickers().catch(() => {});
         await Promise.all(state.symbols.map(refreshOIHistory)).catch(() => {});
+        if (state.symbol) await refreshFootprint(state.symbol).catch(() => {});
         rebuildAlerts();
         renderAll();
       }, 30000);
+      if (state.symbol) refreshFootprint(state.symbol).then(renderAll).catch(() => {});
       renderAll();
     } catch (err) {
       state.mode = 'offline';
@@ -1108,8 +1286,8 @@
   function renderAll() {
     renderStatus();
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
-    ['chart','stack','scanner','alerts'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', state.tab !== t));
-    document.getElementById('mtfCard').classList.toggle('hidden', state.tab === 'scanner' || state.tab === 'alerts');
+    ['chart','stack','scanner','footprint','alerts'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', state.tab !== t));
+    document.getElementById('mtfCard').classList.toggle('hidden', state.tab === 'scanner' || state.tab === 'alerts' || state.tab === 'footprint');
 
     const pr = document.getElementById('pairRow');
     pr.innerHTML = state.symbols.map(sym => {
@@ -1117,7 +1295,11 @@
       const cls = e?.align?.bias === 'LONG' ? 'bull' : e?.align?.bias === 'SHORT' ? 'bear' : '';
       return `<button type="button" class="pair-pill ${sym===state.symbol?'active':''}" data-sym="${sym}"><span class="pdot ${cls}"></span>${sym.replace('USDT','')}${e?.align?.walls>0?' <span class="warn">◆</span>':''}<span class="muted mono">${e?.align?.score ?? '—'}/9</span></button>`;
     }).join('');
-    pr.querySelectorAll('[data-sym]').forEach(b => b.onclick = () => { state.symbol = b.dataset.sym; state.hoverIdx = -1; renderAll(); });
+    pr.querySelectorAll('[data-sym]').forEach(b => b.onclick = () => {
+      state.symbol = b.dataset.sym; state.hoverIdx = -1;
+      if (state.tab === 'footprint' && state.mode === 'live') refreshFootprint(state.symbol).then(renderAll);
+      renderAll();
+    });
 
     const entry = store.get(state.symbol);
     if (entry && (state.tab === 'chart' || state.tab === 'stack')) {
@@ -1244,6 +1426,69 @@
       document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { state.symbol = b.dataset.os; state.tf = b.dataset.ot; state.tab = 'chart'; renderAll(); });
     }
 
+    if (state.tab === 'footprint' && entry) {
+      const f = ensureFP(entry.symbol);
+      const t = entry.ticker || {};
+      document.getElementById('fpSym').textContent = entry.symbol;
+      const psBps = t.spot > 0 && t.last > 0 ? ((t.last - t.spot) / t.spot) * 10000 : null;
+      const miBps = t.index > 0 && (t.mark || t.last) > 0 ? (((t.mark || t.last) - t.index) / t.index) * 10000 : null;
+      document.getElementById('fpBasis').innerHTML = psBps == null ? '—' : `<span class="${psBps>=0?'bull':'bear'}">${psBps>=0?'+':''}${psBps.toFixed(1)}bp</span>`;
+      document.getElementById('fpMarkIdx').innerHTML = miBps == null ? '—' : `<span class="${miBps>=0?'bull':'bear'}">${miBps>=0?'+':''}${miBps.toFixed(1)}bp</span>`;
+      document.getElementById('fpCvd').textContent = fmtSignedUsd(f.buy1h - f.sell1h);
+      document.getElementById('fpBtRpi').textContent = `${fmtUsd(f.block1h)} / ${fmtUsd(f.rpi1h)}`;
+      document.getElementById('fpPrints').innerHTML = f.prints.length
+        ? f.prints.slice(0, 6).map(p => `<div class="fp-mini-row"><span class="fp-tag ${p.kind==='BLOCK'?'bear':p.kind==='RPI'?'warn':''}">${p.kind}</span><span class="${p.side==='Buy'?'bull':'bear'} mono">${p.side.toUpperCase()} ${fmtUsd(p.usd)}</span><span class="mono muted">$${fmtP(p.p)}</span></div>`).join('')
+        : `<div class="muted" style="font-size:11px;">${state.mode==='live'?'Listening to publicTrade…':'Live mode only (switch from Demo to see real BT/RPI prints).'}</div>`;
+
+      const imb = f.ob?.imb05;
+      document.getElementById('fpImb').innerHTML = imb == null ? '—' : `<span class="${imb>=0?'bull':'bear'}">${imb>=0?'+':''}${(imb*100).toFixed(1)}%</span>`;
+      document.getElementById('fpSpread').textContent = f.ob ? `${f.ob.spreadBps.toFixed(2)}bp` : '—';
+      const wRows = [
+        ...f.obEvents.slice(0, 3).map(e => `<div class="fp-mini-row"><span class="fp-tag ${e.kind.startsWith('RELOAD')?'warn':'bear'}">${e.kind}</span><span class="mono">$${fmtP(e.p)}</span><span class="mono muted">${fmtUsd(e.u)}</span></div>`),
+        ...(f.ob?.walls || []).slice(0, 5).map(w => `<div class="fp-mini-row"><span class="fp-tag ${w.side==='BID'?'bull':'bear'}">${w.side} ${w.mult.toFixed(1)}×</span><span class="mono">$${fmtP(w.p)}</span><span class="mono">${fmtUsd(w.u)}</span></div>`)
+      ];
+      document.getElementById('fpWalls').innerHTML = wRows.length ? wRows.join('') : '<div class="muted" style="font-size:11px;">Tap Refresh in Live mode to poll L2 orderbook.</div>';
+
+      let lLiq = 0, sLiq = 0;
+      for (const x of f.liqs) { if (x.side === 'LONG') lLiq += x.usd; else sLiq += x.usd; }
+      document.getElementById('fpLongLiq').textContent = fmtUsd(lLiq);
+      document.getElementById('fpShortLiq').textContent = fmtUsd(sLiq);
+      document.getElementById('fpLs').textContent = f.ls ? `${(f.ls.buy*100).toFixed(0)}/${(f.ls.sell*100).toFixed(0)}` : '—';
+
+      const b1h = (entry.bars['1h'] || []).slice(-36);
+      const refP = t.last || b1h.at(-1)?.c || 0;
+      const oiUsd = t.oi || 0;
+      const longS = f.ls ? f.ls.buy : 0.5;
+      const clZones = [];
+      if (refP > 0 && oiUsd > 0 && b1h.length >= 10) {
+        for (const [lev, w] of [[10,0.36],[25,0.30],[50,0.22],[100,0.12]]) {
+          clZones.push({ side: 'SHORT', p: refP*(1+1/lev-0.005), pct: (1/lev-0.005)*100, usd: oiUsd*(1-longS)*w, lev });
+          clZones.push({ side: 'LONG', p: refP*(1-1/lev+0.005), pct: -(1/lev-0.005)*100, usd: oiUsd*longS*w, lev });
+        }
+        clZones.sort((a,b)=>b.p-a.p);
+      }
+      const maxU = clZones.reduce((m,z)=>Math.max(m,z.usd),1);
+      document.getElementById('fpClusters').innerHTML = clZones.length
+        ? clZones.map(z => `<div class="fp-cluster"><span class="mono ${z.side==='SHORT'?'bull':'bear'}">$${fmtP(z.p)}</span><span class="mono muted">${z.lev}×</span><div class="fp-ctrack"><div class="fp-cfill" style="width:${Math.max(10,Math.round(z.usd/maxU*100))}%;background:${z.side==='SHORT'?'var(--bull)':'var(--bear)'}"></div></div><span class="mono" style="text-align:right;">${fmtUsd(z.usd)}</span></div>`).join('')
+        : '<div class="muted" style="font-size:11px;">Needs live OI &amp; 1h bars for estimate.</div>';
+
+      document.getElementById('fpLiqs').innerHTML = f.liqs.slice(0, 5).map(x => `<div class="fp-mini-row"><span class="fp-tag ${x.side==='LONG'?'bear':'bull'}">${x.side} LIQ</span><span class="mono">${fmtUsd(x.usd)}</span><span class="mono muted">$${fmtP(x.p)}</span></div>`).join('');
+
+      const ab1 = entry.abs?.['1h'];
+      const oi4 = entry.oiHist?.chg4h;
+      const drivers = [];
+      let score = 0;
+      if ((ab1?.lastVR ?? 1) >= 1.5) { score += Math.min(30, (ab1.lastVR - 1.2) * 14); drivers.push(`Vol ${ab1.lastVR.toFixed(1)}×`); }
+      if (Number.isFinite(oi4) && Math.abs(oi4) >= 1.5) { score += Math.min(28, Math.abs(oi4) * 4.5); drivers.push(`OI4h ${oi4>=0?'+':''}${oi4.toFixed(1)}%`); }
+      if (Math.abs(t.fund || 0) >= 0.0003) { score += 18; drivers.push(`Fund ${((t.fund||0)*100).toFixed(3)}%`); }
+      if (ab1?.lastKind && ab1.lastKind !== 'EXPANSION') { score += 14; drivers.push(ab1.lastKind); }
+      score = Math.min(100, Math.round(score));
+      document.getElementById('fpAnom').innerHTML = `<strong class="${score>=70?'bear':score>=45?'warn':''}">${score}/100</strong> · ${drivers.length ? drivers.join(' · ') : 'No unusual activity'}`;
+      document.getElementById('fpNews').innerHTML = announcements.length
+        ? announcements.slice(0, 6).map(n => `<a class="fp-mini-row" href="${esc(n.url||'#')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:var(--fg);flex-direction:column;align-items:flex-start;"><span class="fp-tag ${esc(n.cls)}">${esc(n.tag)}</span><span>${esc(n.title)}</span></a>`).join('')
+        : `<div class="muted" style="font-size:11px;">${state.mode==='live'?'Tap Refresh to load official Bybit notices.':'Official Bybit notices load in Live mode.'}</div>`;
+    }
+
     if (state.tab === 'alerts') {
       document.getElementById('feedFlipsBtn').classList.toggle('active', state.feedMode === 'flips');
       document.getElementById('feedWallsBtn').classList.toggle('active', state.feedMode === 'walls');
@@ -1274,7 +1519,12 @@
   }
 
   // ── Events ──
-  document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; renderAll(); });
+  document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => {
+    state.tab = b.dataset.tab;
+    if (state.tab === 'footprint' && state.mode === 'live') refreshFootprint(state.symbol).then(renderAll);
+    renderAll();
+  });
+  document.getElementById('fpRefreshBtn').onclick = () => { if (state.mode === 'live') refreshFootprint(state.symbol).then(renderAll); };
   document.querySelectorAll('[data-sfilt]').forEach(b => b.onclick = () => { state.scanFilter = b.dataset.sfilt; renderAll(); });
   document.getElementById('modeMirror').onclick = () => { state.chartMode = 'mirror'; renderAll(); };
   document.getElementById('modeOverlay').onclick = () => { state.chartMode = 'overlay'; renderAll(); };

@@ -5,8 +5,21 @@ import {
   NATIVE_TIMEFRAMES,
   resampleOHLCV,
   computeDMIMirror,
-  computeAlignment
+  computeAlignment,
+  computeAbsorption,
+  classifyOIVerdict
 } from './dmi.js';
+import {
+  FOOTPRINT_DISCLAIMERS,
+  computeSpotPerpBasis,
+  computeOIDeltas,
+  createOrderbookTracker,
+  createTradeFlowTracker,
+  createLiquidationTracker,
+  estimateLiquidationClusters,
+  computeAnomalyScore,
+  classifyAnnouncement
+} from './footprint.js';
 
 const INTERVAL_TO_TF = new Map(NATIVE_TIMEFRAMES.map(tf => [tf.bybitInterval, tf.key]));
 const MAX_WS_BATCH = 10; // Bybit V5 public WS safe batch size per subscribe frame
@@ -30,15 +43,22 @@ export class BybitLinearStore extends EventEmitter {
     };
 
     this.symbols = [...cfg.symbols];
-    this.data = new Map();        // symbol -> { bars: {tf: []}, dmi: {tf: {}}, align: {}, ticker: {} }
+    this.data = new Map();        // symbol -> { bars, dmi, abs, align, ticker, spotTicker, oi, lsRatio }
+    this.spotTickers = new Map(); // symbol -> spot ticker for perp-vs-spot basis
     this.availableSymbols = [];   // top liquid USDT linear perps from /v5/market/tickers
     this.alerts = [];
+    this.announcements = [];
     this.seenAlertKeys = new Set();
+
+    this.orderbookTracker = createOrderbookTracker();
+    this.tradeFlowTracker = createTradeFlowTracker();
+    this.liqTracker = createLiquidationTracker();
 
     this.status = 'connecting';   // 'connecting' | 'live' | 'error'
     this.wsConnected = false;
     this.lastError = null;
     this.lastTickerSync = null;
+    this.lastFootprintSync = null;
     this.startedAt = Date.now();
 
     this.ws = null;
@@ -46,6 +66,9 @@ export class BybitLinearStore extends EventEmitter {
     this.reconnectTimer = null;
     this.reconnectAttempts = 0;
     this.tickerTimer = null;
+    this.oiTimer = null;
+    this.obTimer = null;
+    this.newsTimer = null;
     this.closing = false;
   }
 
@@ -105,9 +128,25 @@ export class BybitLinearStore extends EventEmitter {
    */
   async refreshTickers() {
     try {
-      const result = await this.fetchJson('/v5/market/tickers?category=linear');
-      const list = result?.list || [];
+      const [linRes, spotRes] = await Promise.all([
+        this.fetchJson('/v5/market/tickers?category=linear'),
+        this.fetchJson('/v5/market/tickers?category=spot').catch(() => null)
+      ]);
+      const list = linRes?.list || [];
       const usdtPerps = list.filter(t => t.symbol && t.symbol.endsWith('USDT'));
+
+      if (Array.isArray(spotRes?.list)) {
+        this.spotTickers.clear();
+        for (const st of spotRes.list) {
+          if (st.symbol && st.symbol.endsWith('USDT')) {
+            this.spotTickers.set(st.symbol, {
+              lastPrice: Number(st.lastPrice || 0),
+              volume24h: Number(st.volume24h || 0),
+              turnover24h: Number(st.turnover24h || 0)
+            });
+          }
+        }
+      }
 
       // Maintain top 80 USDT linear perps sorted by 24h turnover for UI quick-add
       this.availableSymbols = usdtPerps
@@ -136,6 +175,7 @@ export class BybitLinearStore extends EventEmitter {
           openInterestValue: Number(t.openInterestValue || 0),
           turnover24h: Number(t.turnover24h || 0)
         };
+        entry.spotTicker = this.spotTickers.get(sym) || null;
       }
       this.lastTickerSync = Date.now();
       this.emit('tickers');
@@ -147,15 +187,96 @@ export class BybitLinearStore extends EventEmitter {
   }
 
   /**
-   * Load full native + derived candle set for one symbol and compute DMI across all 9 TFs.
+   * Fetch public OI history (1h) and Long/Short account ratio (1h) for a symbol.
+   */
+  async refreshSymbolPositioning(symbol) {
+    const entry = this.data.get(symbol);
+    if (!entry) return;
+    try {
+      const [oiRes, lsRes] = await Promise.all([
+        this.fetchJson(`/v5/market/open-interest?category=linear&symbol=${encodeURIComponent(symbol)}&intervalTime=1h&limit=28`).catch(() => null),
+        this.fetchJson(`/v5/market/account-ratio?category=linear&symbol=${encodeURIComponent(symbol)}&period=1h&limit=24`).catch(() => null)
+      ]);
+      if (Array.isArray(oiRes?.list) && oiRes.list.length) {
+        const series = oiRes.list
+          .map(r => ({ t: Number(r.timestamp), oi: Number(r.openInterest) }))
+          .filter(x => Number.isFinite(x.t) && Number.isFinite(x.oi))
+          .sort((a, b) => a.t - b.t);
+        entry.oi = computeOIDeltas(series);
+      }
+      if (Array.isArray(lsRes?.list) && lsRes.list.length) {
+        const sorted = lsRes.list
+          .map(r => ({
+            t: Number(r.timestamp),
+            buyRatio: Number(r.buyRatio),
+            sellRatio: Number(r.sellRatio)
+          }))
+          .filter(x => Number.isFinite(x.t) && Number.isFinite(x.buyRatio))
+          .sort((a, b) => a.t - b.t);
+        const latest = sorted[sorted.length - 1];
+        const prev4 = sorted.length >= 5 ? sorted[sorted.length - 5] : sorted[0];
+        entry.lsRatio = {
+          buyRatio: latest.buyRatio,
+          sellRatio: latest.sellRatio,
+          buyChg4hPct: Number(((latest.buyRatio - prev4.buyRatio) * 100).toFixed(2)),
+          ts: latest.t
+        };
+      }
+    } catch {
+      // Keep previous cached values cleanly on transient error
+    }
+  }
+
+  /**
+   * Poll L2 order book snapshots for tracked symbols to detect walls, reloads & pulls.
+   */
+  async refreshOrderbooks() {
+    const syms = [...this.data.keys()];
+    for (let i = 0; i < syms.length; i += 3) {
+      const chunk = syms.slice(i, i + 3);
+      await Promise.all(chunk.map(async sym => {
+        try {
+          const book = await this.fetchJson(`/v5/market/orderbook?category=linear&symbol=${encodeURIComponent(sym)}&limit=50`);
+          this.orderbookTracker.update(sym, book, price => this.tradeFlowTracker.consumeVolumeAtPrice(sym, price));
+        } catch {
+          // Ignore single-symbol transient OB errors
+        }
+      }));
+    }
+    this.lastFootprintSync = Date.now();
+  }
+
+  /**
+   * Poll public official Bybit announcements (zero insider info).
+   */
+  async refreshAnnouncements() {
+    try {
+      const res = await this.fetchJson('/v5/announcements/index?locale=en-US&limit=15');
+      if (Array.isArray(res?.list)) {
+        this.announcements = res.list
+          .map(classifyAnnouncement)
+          .sort((a, b) => b.ts - a.ts);
+      }
+    } catch {
+      // Keep existing announcements if unavailable
+    }
+  }
+
+  /**
+   * Load full native + derived candle set for one symbol and compute DMI + absorption across all 9 TFs.
    */
   async loadSymbol(symbol) {
+    const prev = this.data.get(symbol);
     const entry = {
       symbol,
       bars: {},
       dmi: {},
+      abs: {},
       align: { bullCount: 0, bearCount: 0, freshFlips: 0, mirrorCount: 0, bias: 'MIXED', score: 0 },
-      ticker: this.data.get(symbol)?.ticker || null
+      ticker: prev?.ticker || null,
+      spotTicker: prev?.spotTicker || this.spotTickers.get(symbol) || null,
+      oi: prev?.oi || { oiChg1h: null, oiChg4h: null, oiChg24h: null, latestOI: null },
+      lsRatio: prev?.lsRatio || null
     };
 
     // Fetch extra 4h (for 8h) and extra 1d (for 3d) so derived TFs have full depth
@@ -172,17 +293,20 @@ export class BybitLinearStore extends EventEmitter {
     await Promise.all(requests);
     this.recomputeDerivedAndDMI(entry, { recordHistoricalAlerts: true });
     this.data.set(symbol, entry);
+    await this.refreshSymbolPositioning(symbol).catch(() => {});
   }
 
   recomputeDerivedAndDMI(entry, { recordHistoricalAlerts = false } = {}) {
     const maxDerived = this.klineLimit;
     entry.bars['8h'] = resampleOHLCV(entry.bars['4h'] || [], 8, maxDerived);
     entry.bars['3d'] = resampleOHLCV(entry.bars['1d'] || [], 72, maxDerived);
+    if (!entry.abs) entry.abs = {};
 
     for (const tf of TIMEFRAMES) {
       const bars = entry.bars[tf.key] || [];
       const res = computeDMIMirror(bars, this.dmiOpts);
       entry.dmi[tf.key] = res;
+      entry.abs[tf.key] = computeAbsorption(bars, res.spread);
 
       if (recordHistoricalAlerts) {
         const recent = res.flips.slice(-4);
@@ -266,7 +390,14 @@ export class BybitLinearStore extends EventEmitter {
     }
 
     this.connectWS();
+    this.refreshOrderbooks().catch(() => {});
+    this.refreshAnnouncements().catch(() => {});
     this.tickerTimer = setInterval(() => this.refreshTickers(), 15000);
+    this.oiTimer = setInterval(() => {
+      Promise.all([...this.data.keys()].map(sym => this.refreshSymbolPositioning(sym))).catch(() => {});
+    }, 60000);
+    this.obTimer = setInterval(() => this.refreshOrderbooks(), 15000);
+    this.newsTimer = setInterval(() => this.refreshAnnouncements(), 120000);
   }
 
   topicsForSymbols(symbols) {
@@ -275,6 +406,8 @@ export class BybitLinearStore extends EventEmitter {
       for (const tf of NATIVE_TIMEFRAMES) {
         topics.push(`kline.${tf.bybitInterval}.${sym}`);
       }
+      topics.push(`allLiquidation.${sym}`);
+      topics.push(`publicTrade.${sym}`);
     }
     return topics;
   }
@@ -313,8 +446,15 @@ export class BybitLinearStore extends EventEmitter {
         try {
           const msg = JSON.parse(raw.toString());
           if (msg.op === 'pong' || msg.op === 'subscribe' || msg.op === 'unsubscribe') return;
-          if (msg.topic && msg.topic.startsWith('kline.') && Array.isArray(msg.data)) {
+          if (!msg.topic || !Array.isArray(msg.data)) return;
+          if (msg.topic.startsWith('kline.')) {
             this.handleKlineMessage(msg.topic, msg.data);
+          } else if (msg.topic.startsWith('allLiquidation.')) {
+            const sym = msg.topic.slice('allLiquidation.'.length);
+            this.liqTracker.ingest(sym, msg.data);
+          } else if (msg.topic.startsWith('publicTrade.')) {
+            const sym = msg.topic.slice('publicTrade.'.length);
+            this.tradeFlowTracker.ingest(sym, msg.data);
           }
         } catch (err) {
           console.error('[bybit] WS message parse error:', err.message);
@@ -426,6 +566,8 @@ export class BybitLinearStore extends EventEmitter {
       const bars = entry.bars[key];
       const res = computeDMIMirror(bars, this.dmiOpts);
       entry.dmi[key] = res;
+      if (!entry.abs) entry.abs = {};
+      entry.abs[key] = computeAbsorption(bars, res.spread);
 
       const latestFlip = res.flips[res.flips.length - 1];
       if (!latestFlip) continue;
@@ -494,8 +636,15 @@ export class BybitLinearStore extends EventEmitter {
   serializeSymbolSummary(entry) {
     const lastBar1h = entry.bars['1h']?.[entry.bars['1h'].length - 1];
     const tfs = {};
+    const oi = entry.oi || { oiChg1h: null, oiChg4h: null, oiChg24h: null };
+    const basis = computeSpotPerpBasis(entry.ticker, entry.spotTicker);
+    const tradeFlow = this.tradeFlowTracker.summarize(entry.symbol);
+    const liq = this.liqTracker.summarize(entry.symbol);
+    const ob = this.orderbookTracker.get(entry.symbol);
+
     for (const tf of TIMEFRAMES) {
       const d = entry.dmi[tf.key];
+      const ab = entry.abs?.[tf.key];
       const bars = entry.bars[tf.key] || [];
       if (!d) continue;
       // Include compact mini sparkline (last 48 points) for instant 9-TF Stack rendering
@@ -509,6 +658,7 @@ export class BybitLinearStore extends EventEmitter {
         miniFlips.push(d.flip[i]);
       }
 
+      const lastAbs = ab?.lastState || null;
       tfs[tf.key] = {
         source: tf.source,
         lastDir: d.lastDir,
@@ -522,18 +672,120 @@ export class BybitLinearStore extends EventEmitter {
         isMirrorSync: d.isMirrorSync,
         expanding: d.expanding,
         lastConfirmed: d.lastConfirmed,
+        absorbState: lastAbs,
+        volRatio: ab ? Number((ab.lastVolRatio ?? 1).toFixed(2)) : 1,
+        rangeRatio: ab ? Number((ab.lastRangeRatio ?? 1).toFixed(2)) : 1,
+        effortResult: ab ? Number((ab.lastEffortResult ?? 1).toFixed(2)) : 1,
+        oiVerdict: classifyOIVerdict(lastAbs, oi.oiChg4h),
         miniPlus,
         miniMinus,
         miniFlips
       };
     }
 
+    const ab1h = entry.abs?.['1h'];
+    const anomaly = computeAnomalyScore({
+      volRatio: ab1h?.lastVolRatio ?? 1,
+      rangeRatio: ab1h?.lastRangeRatio ?? 1,
+      oiChg1h: oi.oiChg1h,
+      oiChg4h: oi.oiChg4h,
+      fundingRate: entry.ticker?.fundingRate ?? 0,
+      basisBps: basis.perpSpotBps ?? basis.markIndexBps ?? 0,
+      buyRatio: entry.lsRatio?.buyRatio ?? 0.5,
+      absorbState: ab1h?.lastState ?? null,
+      liqTotal1h: liq.total1h,
+      oiValueUsd: entry.ticker?.openInterestValue ?? 0,
+      blockVol1h: tradeFlow.blockVol1h
+    });
+
     return {
       symbol: entry.symbol,
       price: entry.ticker?.lastPrice || lastBar1h?.c || 0,
       ticker: entry.ticker,
       align: entry.align,
+      oi,
+      lsRatio: entry.lsRatio,
+      basis,
+      anomaly,
+      footprintSummary: {
+        cvd1h: tradeFlow.cvd1h,
+        blockVol1h: tradeFlow.blockVol1h,
+        rpiVol1h: tradeFlow.rpiVol1h,
+        liqLong1h: liq.longLiq1h,
+        liqShort1h: liq.shortLiq1h,
+        obImbalance05: ob?.imbalance05?.ratio ?? null,
+        reloadCount: (ob?.events || []).filter(e => e.kind.startsWith('RELOAD')).length
+      },
       tfs
+    };
+  }
+
+  getFootprint(symbol) {
+    const sym = String(symbol || '').toUpperCase();
+    const entry = this.data.get(sym);
+    if (!entry) return null;
+
+    const price = entry.ticker?.lastPrice || entry.bars['1h']?.[entry.bars['1h'].length - 1]?.c || 0;
+    const oi = entry.oi || { oiChg1h: null, oiChg4h: null, oiChg24h: null };
+    const basis = computeSpotPerpBasis(entry.ticker, entry.spotTicker);
+    const tradeFlow = this.tradeFlowTracker.summarize(sym);
+    const liq = this.liqTracker.summarize(sym);
+    const ob = this.orderbookTracker.get(sym);
+    const ab1h = entry.abs?.['1h'] || null;
+    const ab4h = entry.abs?.['4h'] || null;
+
+    const liqClusters = estimateLiquidationClusters(entry.bars['1h'] || [], {
+      currentPrice: price,
+      oiValueUsd: entry.ticker?.openInterestValue || 0,
+      buyRatio: entry.lsRatio?.buyRatio ?? 0.5
+    });
+
+    const anomaly = computeAnomalyScore({
+      volRatio: ab1h?.lastVolRatio ?? 1,
+      rangeRatio: ab1h?.lastRangeRatio ?? 1,
+      oiChg1h: oi.oiChg1h,
+      oiChg4h: oi.oiChg4h,
+      fundingRate: entry.ticker?.fundingRate ?? 0,
+      basisBps: basis.perpSpotBps ?? basis.markIndexBps ?? 0,
+      buyRatio: entry.lsRatio?.buyRatio ?? 0.5,
+      absorbState: ab1h?.lastState ?? null,
+      liqTotal1h: liq.total1h,
+      oiValueUsd: entry.ticker?.openInterestValue ?? 0,
+      blockVol1h: tradeFlow.blockVol1h
+    });
+
+    return {
+      symbol: sym,
+      price,
+      updatedAt: Date.now(),
+      disclaimers: FOOTPRINT_DISCLAIMERS,
+      basis,
+      tradeFlow,
+      orderbook: ob,
+      absorption: {
+        '1h': ab1h ? {
+          state: ab1h.lastState,
+          volRatio: Number((ab1h.lastVolRatio ?? 1).toFixed(2)),
+          rangeRatio: Number((ab1h.lastRangeRatio ?? 1).toFixed(2)),
+          effortResult: Number((ab1h.lastEffortResult ?? 1).toFixed(2)),
+          verdict: classifyOIVerdict(ab1h.lastState, oi.oiChg4h),
+          recentEvents: (ab1h.events || []).slice(-6).reverse()
+        } : null,
+        '4h': ab4h ? {
+          state: ab4h.lastState,
+          volRatio: Number((ab4h.lastVolRatio ?? 1).toFixed(2)),
+          rangeRatio: Number((ab4h.lastRangeRatio ?? 1).toFixed(2)),
+          effortResult: Number((ab4h.lastEffortResult ?? 1).toFixed(2)),
+          verdict: classifyOIVerdict(ab4h.lastState, oi.oiChg4h),
+          recentEvents: (ab4h.events || []).slice(-6).reverse()
+        } : null
+      },
+      oi,
+      lsRatio: entry.lsRatio,
+      liquidations: liq,
+      liqClusters,
+      anomaly,
+      announcements: this.announcements.slice(0, 12)
     };
   }
 
@@ -550,6 +802,7 @@ export class BybitLinearStore extends EventEmitter {
 
     const useDefault = len === this.dmiOpts.len && threshold === this.dmiOpts.threshold && rule === this.dmiOpts.rule;
     const dmi = useDefault ? entry.dmi[tfKey] : computeDMIMirror(bars, { len, threshold, rule });
+    const abs = useDefault && entry.abs?.[tfKey] ? entry.abs[tfKey] : computeAbsorption(bars, dmi.spread);
 
     return {
       symbol: sym,
@@ -562,7 +815,19 @@ export class BybitLinearStore extends EventEmitter {
       signal: dmi.signal,
       flip: dmi.flip,
       mirrorSync: dmi.mirrorSync,
-      flips: dmi.flips.slice(-30)
+      flips: dmi.flips.slice(-30),
+      absorption: {
+        state: abs.state,
+        volRatio: abs.volRatio,
+        rangeRatio: abs.rangeRatio,
+        effortResult: abs.effortResult,
+        lastState: abs.lastState,
+        lastVolRatio: abs.lastVolRatio,
+        lastRangeRatio: abs.lastRangeRatio,
+        lastEffortResult: abs.lastEffortResult,
+        verdict: classifyOIVerdict(abs.lastState, entry.oi?.oiChg4h),
+        events: abs.events.slice(-20)
+      }
     };
   }
 
@@ -578,6 +843,7 @@ export class BybitLinearStore extends EventEmitter {
       wsConnected: this.wsConnected,
       lastError: this.lastError,
       lastTickerSync: this.lastTickerSync,
+      lastFootprintSync: this.lastFootprintSync,
       dmiOpts: { ...this.dmiOpts },
       timeframes: TIMEFRAMES.map(tf => ({
         key: tf.key,
@@ -587,7 +853,8 @@ export class BybitLinearStore extends EventEmitter {
       })),
       pairs,
       availableSymbols: this.availableSymbols,
-      alerts: this.alerts.slice(0, 100)
+      alerts: this.alerts.slice(0, 100),
+      announcements: this.announcements.slice(0, 12)
     };
   }
 
@@ -607,6 +874,9 @@ export class BybitLinearStore extends EventEmitter {
   close() {
     this.closing = true;
     if (this.tickerTimer) clearInterval(this.tickerTimer);
+    if (this.oiTimer) clearInterval(this.oiTimer);
+    if (this.obTimer) clearInterval(this.obTimer);
+    if (this.newsTimer) clearInterval(this.newsTimer);
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.cleanupWS();
   }

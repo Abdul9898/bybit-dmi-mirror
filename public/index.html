@@ -57,6 +57,7 @@
         <button id="tabChart" data-tab="chart" class="tab-btn active" type="button">Mirror Chart</button>
         <button id="tabStack" data-tab="stack" class="tab-btn" type="button">9-TF Stack</button>
         <button id="tabScanner" data-tab="scanner" class="tab-btn" type="button">Market Scanner</button>
+        <button id="tabFootprint" data-tab="footprint" class="tab-btn" type="button">Footprint</button>
         <button id="tabAlerts" data-tab="alerts" class="tab-btn" type="button">
           Signals <span id="alertCountBadge" class="count-pill">0</span>
         </button>
@@ -262,6 +263,7 @@
                 <th class="num">24h</th>
                 <th class="num">Funding</th>
                 <th class="num">OI</th>
+                <th class="num">OI 4h</th>
                 <th class="ctr">1h</th>
                 <th class="ctr">2h</th>
                 <th class="ctr">4h</th>
@@ -271,6 +273,7 @@
                 <th class="ctr">1d</th>
                 <th class="ctr">3d*</th>
                 <th class="ctr">1w</th>
+                <th class="num">Anomaly</th>
                 <th class="num">Align</th>
                 <th class="ctr" aria-label="Remove"></th>
               </tr>
@@ -280,6 +283,97 @@
         </div>
       </div>
       <p class="footnote">* <code>8h</code> aggregated from Bybit <code>4h</code> · <code>3d</code> aggregated from Bybit <code>1d</code>. Legend: <span class="text-bull">L</span> = +DI &gt; −DI · <span class="text-bear">S</span> = −DI &gt; +DI · ★ = fresh flip (≤2 bars) · ⇄ = mirror sync (opposite DI slope).</p>
+    </section>
+
+    <!-- VIEW 3B: HIDDEN FOOTPRINT (PUBLIC PROXIES) -->
+    <section id="view-footprint" class="hidden">
+      <div class="card fp-banner">
+        <div>
+          <strong>Public-Data Footprint Proxies — <span id="fpSymbolLabel" class="mono-sm">BTCUSDT</span></strong>
+          <p class="muted" style="margin:3px 0 0;">Private OTC/RFQ desks, exact iceberg reserve sizes, exchange MM inventory, and insider news are <strong>genuinely invisible</strong>. These panels strictly track <strong>real, public Bybit V5 footprints &amp; estimates</strong> — never fake hidden data.</p>
+        </div>
+        <button id="fpRefreshBtn" type="button" class="btn btn-subtle">Refresh</button>
+      </div>
+
+      <div class="fp-grid">
+        <!-- 1. OTC / Block / RPI / Spot-Perp Basis -->
+        <div class="card fp-card">
+          <div class="card-head">
+            <h2>1 · Block / RPI / Basis</h2>
+            <span class="tag-mono">OTC PROXY</span>
+          </div>
+          <p class="fp-note">Official Bybit <code>publicTrade</code> flags: <code>BT</code> (block print) &amp; <code>RPI</code> (hidden non-API liquidity fills), plus perp-vs-spot/index basis.</p>
+          <dl class="stat-grid fp-stats">
+            <div><dt>Perp − Spot</dt><dd id="fpPerpSpot" class="mono-num">—</dd></div>
+            <div><dt>Mark − Index</dt><dd id="fpMarkIdx" class="mono-num">—</dd></div>
+            <div><dt>Basis Regime</dt><dd id="fpBasisRegime" class="mono-sm">—</dd></div>
+            <div><dt>CVD (5m / 1h)</dt><dd id="fpCvd" class="mono-num">—</dd></div>
+            <div><dt>Block Prints (1h)</dt><dd id="fpBlockVol" class="mono-num">—</dd></div>
+            <div><dt>Hidden RPI (1h)</dt><dd id="fpRpiVol" class="mono-num">—</dd></div>
+          </dl>
+          <div class="fp-subhead">Recent Block / RPI / Large Tape</div>
+          <div id="fpPrintsFeed" class="fp-feed"><span class="muted mono-sm">Listening to publicTrade…</span></div>
+        </div>
+
+        <!-- 2. Iceberg / L2 Walls, Reloads & Absorption -->
+        <div class="card fp-card">
+          <div class="card-head">
+            <h2>2 · Book Walls &amp; Absorption</h2>
+            <span class="tag-mono">ICEBERG PROXY</span>
+          </div>
+          <p class="fp-note">Compares L2 book snapshots with executed trades to flag resting walls that <strong>reload</strong> vs <strong>pull (spoof)</strong>, plus candle absorption &amp; OI Δ.</p>
+          <dl class="stat-grid fp-stats">
+            <div><dt>1h Absorption</dt><dd id="fpAbs1h" class="mono-sm">—</dd></div>
+            <div><dt>OI Verdict</dt><dd id="fpOiVerdict" class="mono-sm">—</dd></div>
+            <div><dt>OI Δ 1h / 4h / 24h</dt><dd id="fpOiDeltas" class="mono-num">—</dd></div>
+            <div><dt>Book Imb (±0.5%)</dt><dd id="fpObImb" class="mono-num">—</dd></div>
+            <div><dt>Spread (bps)</dt><dd id="fpObSpread" class="mono-num">—</dd></div>
+            <div><dt>4h Effort/Result</dt><dd id="fpEr4h" class="mono-num">—</dd></div>
+          </dl>
+          <div class="fp-subhead">Active L2 Walls &amp; Reload/Pull Events</div>
+          <div id="fpWallsFeed" class="fp-feed"><span class="muted mono-sm">Polling L2 orderbook…</span></div>
+        </div>
+
+        <!-- 3. Liquidations & Estimated Clusters -->
+        <div class="card fp-card">
+          <div class="card-head">
+            <h2>3 · Liquidations &amp; Clusters</h2>
+            <span class="tag-mono">ESTIMATE</span>
+          </div>
+          <p class="fp-note">Live <code>allLiquidation</code> stream + estimated 10×–100× clusters weighted by 1h volume, OI, and Long/Short account ratio.</p>
+          <dl class="stat-grid fp-stats">
+            <div><dt>Long Liq (1h)</dt><dd id="fpLongLiq" class="mono-num text-bear">—</dd></div>
+            <div><dt>Short Liq (1h)</dt><dd id="fpShortLiq" class="mono-num text-bull">—</dd></div>
+            <div><dt>5m Regime</dt><dd id="fpLiqRegime" class="mono-sm">—</dd></div>
+            <div><dt>L/S Account Ratio</dt><dd id="fpLsRatio" class="mono-num">—</dd></div>
+          </dl>
+          <div class="fp-subhead">Estimated Leverage Liquidation Bands</div>
+          <div id="fpClustersList" class="fp-clusters"><span class="muted mono-sm">Computing estimate…</span></div>
+          <div class="fp-subhead">Live Liquidations</div>
+          <div id="fpLiqFeed" class="fp-feed"><span class="muted mono-sm">No liquidations recorded yet.</span></div>
+        </div>
+
+        <!-- 4. Quiet Anomaly & Official Notices -->
+        <div class="card fp-card">
+          <div class="card-head">
+            <h2>4 · Anomalies &amp; Notices</h2>
+            <span class="tag-mono">PUBLIC ONLY</span>
+          </div>
+          <p class="fp-note">Statistical score for unusual volume/OI/funding/basis bursts (public proxy, zero insider data) + live official Bybit announcements.</p>
+          <div class="fp-anomaly-row">
+            <div class="fp-score-wrap">
+              <span id="fpAnomalyScore" class="fp-score mono-num">0</span>
+              <span class="muted mono-sm">/100</span>
+            </div>
+            <div>
+              <div id="fpAnomalyLabel" class="mono-sm"><strong>NORMAL</strong></div>
+              <div id="fpAnomalyDrivers" class="muted mono-sm">No active anomalies</div>
+            </div>
+          </div>
+          <div class="fp-subhead">Official Bybit Announcements</div>
+          <div id="fpNewsFeed" class="fp-feed"><span class="muted mono-sm">Loading official announcements…</span></div>
+        </div>
+      </div>
     </section>
 
     <!-- VIEW 4: SIGNAL ALERTS -->
