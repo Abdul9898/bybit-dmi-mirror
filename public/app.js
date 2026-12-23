@@ -1,5 +1,7 @@
 /**
  * Bybit V5 Linear Futures — DMI Mirror Terminal Frontend (+DI / −DI ONLY, ZERO ADX)
+ * Optimized for silky 60–120fps rendering with cached canvas palettes, rAF coalescing,
+ * event delegation, and zero DOM listener churn.
  */
 
 const TIMEFRAMES = [
@@ -34,7 +36,79 @@ const state = {
 let ws = null;
 let candleFetchTimer = null;
 let footprintPollTimer = null;
+let candleAbort = null;
+let footprintAbort = null;
+let renderRaf = 0;
+let chartRaf = 0;
+let resizeRaf = 0;
+let dirtyAll = false;
+let lastPairSig = '';
+let lastStackSig = '';
+let lastAlertsSig = '';
+let lastScannerSig = '';
+let lastFpSig = '';
 const seenToastKeys = new Set();
+
+// Cached theme palette (avoid getComputedStyle & slow color-mix inside Canvas loops)
+let paletteCache = null;
+
+function parseHexRgb(hex, fb) {
+  const m = String(hex || '').trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return fb;
+  const h = m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1];
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+const rgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+
+function invalidatePalette() {
+  paletteCache = null;
+}
+
+function getColors() {
+  if (paletteCache) return paletteCache;
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  const cs = getComputedStyle(document.documentElement);
+  const pick = (v, fb) => cs.getPropertyValue(v).trim() || fb;
+
+  const bull = pick('--bull', isLight ? '#0f8f58' : '#2ad38d');
+  const bear = pick('--bear', isLight ? '#cb2c44' : '#f0566b');
+  const warn = pick('--warn', isLight ? '#b36b09' : '#ebb352');
+  const accent = pick('--accent', isLight ? '#2c3542' : '#dbe2ec');
+  const fg = pick('--fg', isLight ? '#11161f' : '#f1f5f9');
+  const muted = pick('--muted', isLight ? '#566375' : '#93a0b2');
+  const bg = pick('--surface', isLight ? '#f4f6f9' : '#13171f');
+
+  const bullRgb = parseHexRgb(bull, isLight ? [15, 143, 88] : [42, 211, 141]);
+  const bearRgb = parseHexRgb(bear, isLight ? [203, 44, 68] : [240, 86, 107]);
+  const warnRgb = parseHexRgb(warn, isLight ? [179, 107, 9] : [235, 179, 82]);
+  const accentRgb = parseHexRgb(accent, isLight ? [44, 53, 66] : [219, 226, 236]);
+  const fgRgb = parseHexRgb(fg, isLight ? [17, 22, 31] : [241, 245, 249]);
+  const mutedRgb = parseHexRgb(muted, isLight ? [86, 99, 117] : [147, 160, 178]);
+
+  paletteCache = {
+    isLight, bg, fg, muted, accent, bull, bear, warn,
+    grid: isLight ? 'rgba(71,85,105,0.16)' : 'rgba(203,214,229,0.10)',
+    zero: isLight ? 'rgba(44,53,66,0.58)' : 'rgba(219,226,236,0.46)',
+    crosshair: rgba(accentRgb, isLight ? 0.55 : 0.45),
+    bullFill: rgba(bullRgb, 0.16),
+    bullFillTop: rgba(bullRgb, 0.24),
+    bullFillZero: rgba(bullRgb, 0.02),
+    bullHist: rgba(bullRgb, 0.34),
+    bullDash: rgba(bullRgb, 0.65),
+    bearFill: rgba(bearRgb, 0.16),
+    bearFillBot: rgba(bearRgb, 0.24),
+    bearFillZero: rgba(bearRgb, 0.02),
+    bearHist: rgba(bearRgb, 0.34),
+    bearDash: rgba(bearRgb, 0.65),
+    warnBand: rgba(warnRgb, 0.12),
+    mutedText: rgba(mutedRgb, 0.92),
+    fgText: rgba(fgRgb, 0.95),
+    accentLine: rgba(accentRgb, 0.88),
+    pillBg: isLight ? 'rgba(255,255,255,0.94)' : 'rgba(20,25,34,0.94)',
+    pillBorder: rgba(accentRgb, 0.32)
+  };
+  return paletteCache;
+}
 
 // ── Formatting ──
 function priceDecimals(p) {
@@ -76,28 +150,30 @@ function fmtTimeShort(ts, tfKey) {
 function fmtTimeFull(ts) {
   return new Date(ts).toISOString().replace('T', ' ').slice(0, 16);
 }
-
-// ── Theme-aware Canvas Colors ──
-function getColors() {
-  const cs = getComputedStyle(document.documentElement);
-  const pick = (v, fb) => cs.getPropertyValue(v).trim() || fb;
-  return {
-    bg: pick('--surface', '#161a20'),
-    border: pick('--border', '#2b313c'),
-    fg: pick('--fg', '#eef2f6'),
-    muted: pick('--muted', '#8e99aa'),
-    accent: pick('--accent', '#38bdf8'),
-    bull: pick('--bull', '#24c17e'),
-    bear: pick('--bear', '#e9455a'),
-    warn: pick('--warn', '#f5a623')
-  };
+function fmtUsdSigned(v) {
+  if (!Number.isFinite(v) || v === 0) return '$0';
+  return `${v > 0 ? '+' : '−'}${fmtUsdCompact(Math.abs(v))}`;
 }
-function withAlpha(color, alpha) {
-  const pct = Math.round(alpha * 100);
-  return `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+function safeUrl(u) {
+  try {
+    const parsed = new URL(String(u || ''), location.href);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '#';
+  } catch {
+    return '#';
+  }
 }
 
-function prepCanvas(cv) {
+// ── Canvas Metrics Cache (avoids getBoundingClientRect reflows during hover) ──
+const canvasMetrics = new WeakMap();
+
+function measureCanvas(cv) {
   const rect = cv.getBoundingClientRect();
   const w = Math.max(100, Math.floor(rect.width));
   const h = Math.max(60, Math.floor(rect.height));
@@ -106,56 +182,95 @@ function prepCanvas(cv) {
     cv.width = w * dpr;
     cv.height = h * dpr;
   }
-  const ctx = cv.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  return { ctx, w, h };
+  const m = { w, h, dpr, left: rect.left };
+  canvasMetrics.set(cv, m);
+  return m;
+}
+
+function prepCanvas(cv, forceMeasure = false) {
+  let m = canvasMetrics.get(cv);
+  if (!m || forceMeasure || !cv.width || !cv.height) m = measureCanvas(cv);
+  const ctx = cv.getContext('2d', { alpha: true });
+  ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
+  ctx.clearRect(0, 0, m.w, m.h);
+  return { ctx, w: m.w, h: m.h };
+}
+
+function clearCanvasMetrics() {
+  for (const id of ['priceCanvas', 'dmiCanvas']) {
+    const el = document.getElementById(id);
+    if (el) canvasMetrics.delete(el);
+  }
+}
+
+// ── Frame Coalescing ──
+function scheduleRender() {
+  if (document.hidden) {
+    dirtyAll = true;
+    return;
+  }
+  if (renderRaf) return;
+  renderRaf = requestAnimationFrame(() => {
+    renderRaf = 0;
+    dirtyAll = false;
+    renderAll();
+  });
+}
+
+function scheduleChartDraw() {
+  if (chartRaf || document.hidden || state.tab !== 'chart') return;
+  chartRaf = requestAnimationFrame(() => {
+    chartRaf = 0;
+    renderChartArea(false);
+  });
 }
 
 // ── API Calls ──
 async function fetchState() {
   const res = await fetch('/api/state', { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  applySnapshot(data);
+  applySnapshot(await res.json());
 }
 
 async function fetchCandles() {
   if (!state.symbol || !state.tf) return;
+  if (candleAbort) candleAbort.abort();
+  candleAbort = new AbortController();
+  const reqSym = state.symbol;
+  const reqTf = state.tf;
   try {
-    const qs = new URLSearchParams({ symbol: state.symbol, tf: state.tf });
-    const res = await fetch(`/api/candles?${qs}`, { cache: 'no-store' });
+    const qs = new URLSearchParams({ symbol: reqSym, tf: reqTf });
+    const res = await fetch(`/api/candles?${qs}`, { cache: 'no-store', signal: candleAbort.signal });
     if (!res.ok) return;
-    state.candles = await res.json();
-    if (state.tab === 'chart') renderChartArea();
+    const data = await res.json();
+    if (reqSym !== state.symbol || reqTf !== state.tf) return;
+    state.candles = data;
+    if (state.tab === 'chart') {
+      renderSnapshot(activePair());
+      scheduleChartDraw();
+    }
   } catch (err) {
-    console.error('Candle fetch failed:', err);
+    if (err.name !== 'AbortError') console.error('Candle fetch failed:', err);
   }
-}
-
-function escHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function fmtUsdSigned(v) {
-  if (!Number.isFinite(v) || v === 0) return '$0';
-  const sign = v > 0 ? '+' : '−';
-  return `${sign}${fmtUsdCompact(Math.abs(v))}`;
 }
 
 async function fetchFootprint() {
   if (!state.symbol) return;
+  if (footprintAbort) footprintAbort.abort();
+  footprintAbort = new AbortController();
+  const reqSym = state.symbol;
   try {
-    const res = await fetch(`/api/footprint?symbol=${encodeURIComponent(state.symbol)}`, { cache: 'no-store' });
+    const res = await fetch(`/api/footprint?symbol=${encodeURIComponent(reqSym)}`, {
+      cache: 'no-store',
+      signal: footprintAbort.signal
+    });
     if (!res.ok) return;
-    state.footprint = await res.json();
+    const data = await res.json();
+    if (reqSym !== state.symbol) return;
+    state.footprint = data;
     if (state.tab === 'footprint') renderFootprint();
   } catch (err) {
-    console.error('Footprint fetch failed:', err);
+    if (err.name !== 'AbortError') console.error('Footprint fetch failed:', err);
   }
 }
 
@@ -163,8 +278,8 @@ function scheduleCandleRefresh() {
   if (candleFetchTimer) return;
   candleFetchTimer = setTimeout(() => {
     candleFetchTimer = null;
-    fetchCandles();
-  }, 250);
+    if (!document.hidden) fetchCandles();
+  }, 300);
 }
 
 async function pushConfig(patch) {
@@ -183,21 +298,24 @@ function applySnapshot(snap) {
   } else if (state.symbol && snap.pairs?.length && !snap.pairs.some(p => p.symbol === state.symbol)) {
     state.symbol = snap.pairs[0].symbol;
   }
-  // Sync parameter controls with server defaults
   if (snap.dmiOpts) {
-    document.getElementById('dmiLenInput').value = snap.dmiOpts.len;
-    document.getElementById('dmiLenVal').textContent = snap.dmiOpts.len;
-    document.getElementById('thresholdSelect').value = String(snap.dmiOpts.threshold);
-    document.getElementById('ruleSelect').value = snap.dmiOpts.rule;
+    const lenEl = document.getElementById('dmiLenInput');
+    if (document.activeElement !== lenEl) {
+      lenEl.value = snap.dmiOpts.len;
+      document.getElementById('dmiLenVal').textContent = snap.dmiOpts.len;
+    }
+    const thEl = document.getElementById('thresholdSelect');
+    if (document.activeElement !== thEl) thEl.value = String(snap.dmiOpts.threshold);
+    const ruEl = document.getElementById('ruleSelect');
+    if (document.activeElement !== ruEl) ruEl.value = snap.dmiOpts.rule;
   }
-  // Populate quick-add datalist
   if (Array.isArray(snap.availableSymbols)) {
     const dl = document.getElementById('bybitSymbolsList');
     if (dl.children.length !== snap.availableSymbols.length) {
-      dl.innerHTML = snap.availableSymbols.map(s => `<option value="${s}"></option>`).join('');
+      dl.innerHTML = snap.availableSymbols.map(s => `<option value="${escHtml(s)}"></option>`).join('');
     }
   }
-  renderAll();
+  scheduleRender();
   if (state.symbol && (!state.candles || state.candles.symbol !== state.symbol || state.candles.tf !== state.tf)) {
     fetchCandles();
   }
@@ -230,7 +348,7 @@ function connectWS() {
           if (idx >= 0) state.snapshot.pairs[idx] = u.summary;
           if (u.symbol === state.symbol && u.tfs.includes(state.tf)) activeTouched = true;
         }
-        renderAll();
+        scheduleRender();
         if (activeTouched && state.tab === 'chart') scheduleCandleRefresh();
       } else if (msg.type === 'alert' && msg.alert && state.snapshot) {
         const a = msg.alert;
@@ -268,7 +386,7 @@ function showToast(a) {
   const isL = a.dir === 'LONG';
   el.className = `toast ${isL ? 'bull' : 'bear'}`;
   el.innerHTML = `
-    <div class="toast-title">${isL ? '▲ LONG' : '▼ SHORT'} · ${a.symbol} (${a.tf})</div>
+    <div class="toast-title">${isL ? '▲ LONG' : '▼ SHORT'} · ${escHtml(a.symbol)} (${escHtml(a.tf)})</div>
     <div class="toast-sub">+DI ${a.plus.toFixed(1)} / −DI ${a.minus.toFixed(1)} · Δ ${fmtSigned(a.spread)} · $${fmtPrice(a.price)}</div>
   `;
   el.addEventListener('click', () => {
@@ -277,7 +395,7 @@ function showToast(a) {
     state.tab = 'chart';
     state.hoverIdx = -1;
     fetchCandles();
-    renderAll();
+    scheduleRender();
     el.remove();
   });
   stack.prepend(el);
@@ -285,7 +403,7 @@ function showToast(a) {
   setTimeout(() => el.remove(), 6500);
 }
 
-// ── Renderers ──
+// ── Renderers (diffed in place to avoid DOM thrashing & preserve scroll) ──
 function renderHeaderStatus() {
   const snap = state.snapshot;
   const dot = document.getElementById('connDot');
@@ -337,31 +455,48 @@ function renderPairStrip() {
   const pairs = state.snapshot?.pairs || [];
   const el = document.getElementById('pairStrip');
   if (pairs.length === 0) {
-    el.innerHTML = `<span class="muted mono-sm">Waiting for Bybit linear perpetual data…</span>`;
+    if (lastPairSig !== '__empty__') {
+      lastPairSig = '__empty__';
+      el.innerHTML = `<span class="muted mono-sm">Waiting for Bybit linear perpetual data…</span>`;
+    }
     return;
   }
-  el.innerHTML = pairs.map(p => {
-    const active = p.symbol === state.symbol;
-    const chg = p.ticker?.price24hPcnt;
-    const biasCls = p.align.bias === 'LONG' ? 'bull' : p.align.bias === 'SHORT' ? 'bear' : '';
-    return `
-      <button type="button" class="pair-chip ${active ? 'active' : ''}" data-sym="${p.symbol}">
-        <span class="pair-dot ${biasCls}"></span>
-        <span class="mono-sm">${p.symbol.replace('USDT', '')}</span>
-        ${Number.isFinite(chg) ? `<span class="mono-num ${chg >= 0 ? 'text-bull' : 'text-bear'}">${chg >= 0 ? '+' : ''}${chg.toFixed(1)}%</span>` : ''}
-        <span class="muted mono-num">${p.align.score}/9</span>
-      </button>`;
-  }).join('');
 
-  el.querySelectorAll('button[data-sym]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.symbol = btn.dataset.sym;
-      state.hoverIdx = -1;
-      fetchCandles();
-      if (state.tab === 'footprint') fetchFootprint();
-      renderAll();
-    });
-  });
+  const sig = pairs.map(p => p.symbol).join(',');
+  if (sig !== lastPairSig) {
+    lastPairSig = sig;
+    el.innerHTML = pairs.map(p => `
+      <button type="button" class="pair-chip" data-sym="${escHtml(p.symbol)}">
+        <span class="pair-dot"></span>
+        <span class="mono-sm">${escHtml(p.symbol.replace('USDT', ''))}</span>
+        <span class="mono-num" data-chg></span>
+        <span class="muted mono-num" data-score></span>
+      </button>`).join('');
+  }
+
+  const buttons = el.children;
+  for (let i = 0; i < pairs.length; i++) {
+    const p = pairs[i];
+    const btn = buttons[i];
+    if (!btn) continue;
+    btn.classList.toggle('active', p.symbol === state.symbol);
+    const dot = btn.querySelector('.pair-dot');
+    const biasCls = p.align.bias === 'LONG' ? 'bull' : p.align.bias === 'SHORT' ? 'bear' : '';
+    const dotCls = biasCls ? `pair-dot ${biasCls}` : 'pair-dot';
+    if (dot.className !== dotCls) dot.className = dotCls;
+
+    const chgEl = btn.querySelector('[data-chg]');
+    const chg = p.ticker?.price24hPcnt;
+    if (Number.isFinite(chg)) {
+      chgEl.textContent = `${chg >= 0 ? '+' : ''}${chg.toFixed(1)}%`;
+      chgEl.className = `mono-num ${chg >= 0 ? 'text-bull' : 'text-bear'}`;
+    } else {
+      chgEl.textContent = '';
+    }
+    const scEl = btn.querySelector('[data-score]');
+    const scTxt = `${p.align.score}/9`;
+    if (scEl.textContent !== scTxt) scEl.textContent = scTxt;
+  }
 }
 
 function activePair() {
@@ -380,6 +515,7 @@ function renderMTFStrip(pair) {
     chgEl.className = `pair-chg mono-num ${chg >= 0 ? 'text-bull' : 'text-bear'}`;
   } else {
     chgEl.textContent = '—';
+    chgEl.className = 'pair-chg mono-num muted';
   }
 
   const fEl = document.getElementById('activeFunding');
@@ -404,49 +540,64 @@ function renderMTFStrip(pair) {
   document.getElementById('mirrorStateTag').textContent = `${al.mirrorCount}/9 opp. slope · ${al.freshFlips} fresh flip${al.freshFlips === 1 ? '' : 's'}`;
   document.getElementById('bullBearRatio').textContent = `${al.bullCount}L / ${al.bearCount}S`;
 
-  document.getElementById('alignmentGauge').innerHTML = TIMEFRAMES.map(tf => {
+  // Patch alignment gauge segments in place
+  const gauge = document.getElementById('alignmentGauge');
+  if (gauge.children.length !== TIMEFRAMES.length) {
+    gauge.innerHTML = TIMEFRAMES.map(tf => `<div class="gauge-seg" title="${tf.label}"></div>`).join('');
+  }
+  TIMEFRAMES.forEach((tf, i) => {
     const d = pair.tfs[tf.key];
-    const cls = d?.lastDir === 1 ? 'bull' : d?.lastDir === -1 ? 'bear' : '';
-    return `<div class="gauge-seg ${cls}" title="${tf.label}: ${d?.lastDir === 1 ? 'LONG' : d?.lastDir === -1 ? 'SHORT' : 'FLAT'}"></div>`;
-  }).join('');
+    const cls = d?.lastDir === 1 ? 'gauge-seg bull' : d?.lastDir === -1 ? 'gauge-seg bear' : 'gauge-seg';
+    const seg = gauge.children[i];
+    if (seg.className !== cls) seg.className = cls;
+    const ttl = `${tf.label}: ${d?.lastDir === 1 ? 'LONG' : d?.lastDir === -1 ? 'SHORT' : 'FLAT'}`;
+    if (seg.title !== ttl) seg.title = ttl;
+  });
 
+  // Patch 9-TF cards in place
   const grid = document.getElementById('tfGrid');
-  grid.innerHTML = TIMEFRAMES.map(tf => {
+  if (grid.children.length !== TIMEFRAMES.length) {
+    grid.innerHTML = TIMEFRAMES.map(tf => `
+      <button type="button" class="tf-card" data-tf="${tf.key}">
+        <div class="tf-top">
+          <span class="tf-name">${tf.label}${tf.source === 'derived' ? '*' : ''}</span>
+          <span class="tf-dir" data-dir></span>
+        </div>
+        <div class="tf-mid">
+          <span class="text-bull" data-p></span>
+          <span class="text-bear" data-m></span>
+        </div>
+        <div class="tf-bar">
+          <div class="half right"><div class="fill bear" data-fb style="width:0%"></div></div>
+          <div class="center-line"></div>
+          <div class="half left"><div class="fill bull" data-fl style="width:0%"></div></div>
+        </div>
+        <div class="tf-bot">
+          <span data-sync></span>
+          <span data-age></span>
+        </div>
+      </button>`).join('');
+  }
+
+  TIMEFRAMES.forEach((tf, i) => {
     const d = pair.tfs[tf.key];
-    if (!d) return '';
+    const card = grid.children[i];
+    if (!d || !card) return;
     const isL = d.lastDir === 1;
     const isS = d.lastDir === -1;
     const fresh = d.barsSinceFlip <= 2;
     const pct = Math.min(100, (Math.abs(d.lastSpread) / 40) * 100);
-    return `
-      <button type="button" class="tf-card ${tf.key === state.tf ? 'active' : ''}" data-tf="${tf.key}">
-        <div class="tf-top">
-          <span class="tf-name">${tf.label}${tf.source === 'derived' ? '*' : ''}</span>
-          <span class="tf-dir ${isL ? 'text-bull' : isS ? 'text-bear' : 'muted'}">${fresh ? '★' : ''}${isL ? 'LONG' : isS ? 'SHORT' : 'FLAT'}</span>
-        </div>
-        <div class="tf-mid">
-          <span class="text-bull">${d.lastPlus.toFixed(1)}</span>
-          <span class="text-bear">${d.lastMinus.toFixed(1)}</span>
-        </div>
-        <div class="tf-bar">
-          <div class="half right">${isS ? `<div class="fill bear" style="width:${pct}%"></div>` : ''}</div>
-          <div class="center-line"></div>
-          <div class="half left">${isL ? `<div class="fill bull" style="width:${pct}%"></div>` : ''}</div>
-        </div>
-        <div class="tf-bot">
-          <span>${d.isMirrorSync ? '⇄ sync' : d.expanding ? 'exp' : 'cnt'}</span>
-          <span>${d.barsSinceFlip < 999 ? `${d.barsSinceFlip}b` : '—'}</span>
-        </div>
-      </button>`;
-  }).join('');
+    card.classList.toggle('active', tf.key === state.tf);
 
-  grid.querySelectorAll('button[data-tf]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.tf = btn.dataset.tf;
-      state.hoverIdx = -1;
-      fetchCandles();
-      renderAll();
-    });
+    const dirEl = card.querySelector('[data-dir]');
+    dirEl.className = `tf-dir ${isL ? 'text-bull' : isS ? 'text-bear' : 'muted'}`;
+    dirEl.textContent = `${fresh ? '★' : ''}${isL ? 'LONG' : isS ? 'SHORT' : 'FLAT'}`;
+    card.querySelector('[data-p]').textContent = d.lastPlus.toFixed(1);
+    card.querySelector('[data-m]').textContent = d.lastMinus.toFixed(1);
+    card.querySelector('[data-fb]').style.width = isS ? `${pct}%` : '0%';
+    card.querySelector('[data-fl]').style.width = isL ? `${pct}%` : '0%';
+    card.querySelector('[data-sync]').textContent = d.isMirrorSync ? '⇄ sync' : d.expanding ? 'exp' : 'cnt';
+    card.querySelector('[data-age]').textContent = d.barsSinceFlip < 999 ? `${d.barsSinceFlip}b` : '—';
   });
 }
 
@@ -491,27 +642,28 @@ function renderSnapshot(pair) {
   document.getElementById('snapRatio').textContent = d.lastMinus > 0.01 ? `${(d.lastPlus / d.lastMinus).toFixed(2)}×` : '—';
   document.getElementById('snapCandleState').textContent = d.lastConfirmed ? 'Closed' : 'Forming';
 
-  // Recent flips from loaded candle series
   document.getElementById('snapFlipsTf').textContent = state.tf;
   const feedEl = document.getElementById('pairFlipFeed');
   const flips = state.candles?.symbol === pair.symbol && state.candles?.tf === state.tf
     ? [...(state.candles.flips || [])].reverse().slice(0, 12)
     : [];
-  if (flips.length === 0) {
-    feedEl.innerHTML = `<p class="muted mono-sm">No crossovers on ${state.tf} under current filter.</p>`;
-    return;
+  const nextHtml = flips.length === 0
+    ? `<p class="muted mono-sm">No crossovers on ${escHtml(state.tf)} under current filter.</p>`
+    : flips.map(f => {
+      const isL = f.dir === 'LONG';
+      return `
+        <div class="flip-row">
+          <span class="${isL ? 'text-bull' : 'text-bear'} mono-sm"><strong>${isL ? '▲ LONG' : '▼ SHORT'}</strong>${f.mirrorSync ? ' ⇄' : ''}</span>
+          <span class="muted mono-num">${fmtSigned(f.spread, 1)} · ${fmtTimeShort(f.t, state.tf)}</span>
+        </div>`;
+    }).join('');
+  if (feedEl.dataset.sig !== nextHtml) {
+    feedEl.dataset.sig = nextHtml;
+    feedEl.innerHTML = nextHtml;
   }
-  feedEl.innerHTML = flips.map(f => {
-    const isL = f.dir === 'LONG';
-    return `
-      <div class="flip-row">
-        <span class="${isL ? 'text-bull' : 'text-bear'} mono-sm"><strong>${isL ? '▲ LONG' : '▼ SHORT'}</strong>${f.mirrorSync ? ' ⇄' : ''}</span>
-        <span class="muted mono-num">${fmtSigned(f.spread, 1)} · ${fmtTimeShort(f.t, state.tf)}</span>
-      </div>`;
-  }).join('');
 }
 
-function renderChartArea() {
+function renderChartArea(forceMeasure = false) {
   const data = state.candles;
   document.getElementById('modeMirrorBtn').classList.toggle('active', state.chartMode === 'mirror');
   document.getElementById('modeOverlayBtn').classList.toggle('active', state.chartMode === 'overlay');
@@ -535,13 +687,13 @@ function renderChartArea() {
     <span class="${sp >= 0 ? 'text-bull' : 'text-bear'}">Δ <strong>${sp != null ? fmtSigned(sp, 2) : '—'}</strong></span>
   `;
 
-  drawPriceCanvas(data);
-  drawDMICanvas(data);
+  const c = getColors();
+  drawPriceCanvas(data, c, forceMeasure);
+  drawDMICanvas(data, c, forceMeasure);
 }
 
-function drawPriceCanvas(data) {
-  const { ctx, w, h } = prepCanvas(document.getElementById('priceCanvas'));
-  const c = getColors();
+function drawPriceCanvas(data, c, forceMeasure) {
+  const { ctx, w, h } = prepCanvas(document.getElementById('priceCanvas'), forceMeasure);
   const total = data.bars.length;
   const count = Math.min(state.barsCount, total);
   const start = total - count;
@@ -551,33 +703,42 @@ function drawPriceCanvas(data) {
 
   let minP = Infinity, maxP = -Infinity;
   for (let i = start; i < total; i++) {
-    if (data.bars[i].l < minP) minP = data.bars[i].l;
-    if (data.bars[i].h > maxP) maxP = data.bars[i].h;
+    const bi = data.bars[i];
+    if (bi.l < minP) minP = bi.l;
+    if (bi.h > maxP) maxP = bi.h;
   }
   const margin = (maxP - minP) * 0.08 || 1;
   minP -= margin; maxP += margin;
+  const spanP = maxP - minP;
 
   const xOf = i => padL + ((i - start + 0.5) / count) * plotW;
-  const yOf = p => padT + ((maxP - p) / (maxP - minP)) * plotH;
+  const yOf = p => padT + ((maxP - p) / spanP) * plotH;
 
   ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
+  ctx.strokeStyle = c.grid;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
   for (let s = 0; s <= 4; s++) {
-    const val = minP + ((maxP - minP) * s) / 4;
-    const y = yOf(val);
-    ctx.strokeStyle = withAlpha(c.border, 0.7);
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(padL, Math.round(y) + 0.5); ctx.lineTo(w - padR, Math.round(y) + 0.5); ctx.stroke();
-    ctx.fillStyle = c.muted;
-    ctx.fillText(fmtPrice(val), w - padR + 6, y);
+    const val = minP + (spanP * s) / 4;
+    const y = Math.round(yOf(val)) + 0.5;
+    ctx.moveTo(padL, y);
+    ctx.lineTo(w - padR, y);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = c.mutedText;
+  for (let s = 0; s <= 4; s++) {
+    const val = minP + (spanP * s) / 4;
+    ctx.fillText(fmtPrice(val), w - padR + 7, yOf(val));
   }
 
   const last = data.bars[total - 1];
-  const lastY = yOf(last.c);
+  const lastY = Math.round(yOf(last.c)) + 0.5;
   ctx.save();
   ctx.setLineDash([3, 3]);
-  ctx.strokeStyle = withAlpha(last.c >= last.o ? c.bull : c.bear, 0.7);
+  ctx.strokeStyle = last.c >= last.o ? c.bullDash : c.bearDash;
   ctx.beginPath(); ctx.moveTo(padL, lastY); ctx.lineTo(w - padR, lastY); ctx.stroke();
   ctx.restore();
 
@@ -595,25 +756,36 @@ function drawPriceCanvas(data) {
 
     if (data.flip[i] === 1) {
       const my = Math.min(h - padB - 4, yOf(b.l) + 9);
-      ctx.fillStyle = c.bull;
       ctx.beginPath(); ctx.moveTo(x, my - 5); ctx.lineTo(x - 4.5, my + 3); ctx.lineTo(x + 4.5, my + 3); ctx.closePath(); ctx.fill();
     } else if (data.flip[i] === -1) {
       const my = Math.max(padT + 4, yOf(b.h) - 9);
-      ctx.fillStyle = c.bear;
       ctx.beginPath(); ctx.moveTo(x, my + 5); ctx.lineTo(x - 4.5, my - 3); ctx.lineTo(x + 4.5, my - 3); ctx.closePath(); ctx.fill();
     }
   }
 
+  // Last price pill on silver axis
+  const pillY = Math.max(padT + 8, Math.min(h - padB - 8, lastY));
+  ctx.fillStyle = c.pillBg;
+  ctx.strokeStyle = last.c >= last.o ? c.bullDash : c.bearDash;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(w - padR + 3, pillY - 8, padR - 6, 16, 4);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = last.c >= last.o ? c.bull : c.bear;
+  ctx.fillText(fmtPrice(last.c), w - padR + 7, pillY + 0.5);
+
   if (state.hoverIdx >= start && state.hoverIdx < total) {
-    const hx = xOf(state.hoverIdx);
-    ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = withAlpha(c.muted, 0.85);
-    ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, h - padB); ctx.stroke(); ctx.restore();
+    const hx = Math.round(xOf(state.hoverIdx)) + 0.5;
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = c.crosshair;
+    ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, h - padB); ctx.stroke();
+    ctx.restore();
   }
 }
 
-function drawDMICanvas(data) {
-  const { ctx, w, h } = prepCanvas(document.getElementById('dmiCanvas'));
-  const c = getColors();
+function drawDMICanvas(data, c, forceMeasure) {
+  const { ctx, w, h } = prepCanvas(document.getElementById('dmiCanvas'), forceMeasure);
   const total = data.bars.length;
   const count = Math.min(state.barsCount, total);
   const start = total - count;
@@ -624,9 +796,10 @@ function drawDMICanvas(data) {
 
   let maxDI = 45;
   for (let i = start; i < total; i++) {
-    if (data.plusDI[i] != null && data.plusDI[i] > maxDI) maxDI = data.plusDI[i];
-    if (data.minusDI[i] != null && data.minusDI[i] > maxDI) maxDI = data.minusDI[i];
-    if (isMirror && data.spread[i] != null && Math.abs(data.spread[i]) > maxDI) maxDI = Math.abs(data.spread[i]);
+    const p = data.plusDI[i], m = data.minusDI[i], sp = data.spread[i];
+    if (p != null && p > maxDI) maxDI = p;
+    if (m != null && m > maxDI) maxDI = m;
+    if (isMirror && sp != null && Math.abs(sp) > maxDI) maxDI = Math.abs(sp);
   }
   maxDI = Math.min(100, Math.ceil(maxDI / 10) * 10);
 
@@ -640,25 +813,23 @@ function drawDMICanvas(data) {
   ctx.textBaseline = 'middle';
   const levels = isMirror ? [-maxDI, -maxDI / 2, 0, maxDI / 2, maxDI] : [0, maxDI * 0.25, maxDI * 0.5, maxDI * 0.75, maxDI];
   for (const lv of levels) {
-    const y = yOf(lv);
-    ctx.strokeStyle = lv === 0 ? withAlpha(c.muted, 0.9) : withAlpha(c.border, 0.7);
+    const y = Math.round(yOf(lv)) + 0.5;
+    ctx.strokeStyle = lv === 0 ? c.zero : c.grid;
     ctx.lineWidth = lv === 0 ? 1.25 : 1;
-    ctx.beginPath(); ctx.moveTo(padL, Math.round(y) + 0.5); ctx.lineTo(w - padR, Math.round(y) + 0.5); ctx.stroke();
-    ctx.fillStyle = lv === 0 ? c.fg : c.muted;
-    ctx.fillText(isMirror && lv > 0 ? `+${lv.toFixed(0)}` : lv.toFixed(0), w - padR + 6, y);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+    ctx.fillStyle = lv === 0 ? c.fgText : c.mutedText;
+    ctx.fillText(isMirror && lv > 0 ? `+${lv.toFixed(0)}` : lv.toFixed(0), w - padR + 7, y);
   }
 
   const zeroY = yOf(0);
   if (isMirror) {
-    // Threshold neutral band
     const th = data.dmiOpts?.threshold || 0;
     if (th > 0) {
-      ctx.fillStyle = withAlpha(c.warn, 0.12);
+      ctx.fillStyle = c.warnBand;
       ctx.fillRect(padL, yOf(th), plotW, yOf(-th) - yOf(th));
     }
 
-    // Shaded mirror areas
-    const fillSide = (arr, sign, color) => {
+    const fillSide = (arr, sign, gTop, gBot) => {
       ctx.beginPath();
       let started = false, lastX = padL;
       for (let i = start; i < total; i++) {
@@ -668,13 +839,17 @@ function drawDMICanvas(data) {
         lastX = x;
       }
       if (started) {
-        ctx.lineTo(lastX, zeroY); ctx.closePath();
-        ctx.fillStyle = withAlpha(color, 0.16);
+        ctx.lineTo(lastX, zeroY);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, sign > 0 ? padT : zeroY, 0, sign > 0 ? zeroY : h - padB);
+        grad.addColorStop(0, gTop);
+        grad.addColorStop(1, gBot);
+        ctx.fillStyle = grad;
         ctx.fill();
       }
     };
-    fillSide(data.plusDI, 1, c.bull);
-    fillSide(data.minusDI, -1, c.bear);
+    fillSide(data.plusDI, 1, c.bullFillTop, c.bullFillZero);
+    fillSide(data.minusDI, -1, c.bearFillZero, c.bearFillBot);
 
     if (state.showSpread) {
       const bw = Math.max(1.5, (plotW / count) * 0.45);
@@ -682,7 +857,7 @@ function drawDMICanvas(data) {
         const sp = data.spread[i];
         if (sp == null) continue;
         const x = xOf(i), y = yOf(sp);
-        ctx.fillStyle = withAlpha(sp >= 0 ? c.bull : c.bear, 0.34);
+        ctx.fillStyle = sp >= 0 ? c.bullHist : c.bearHist;
         ctx.fillRect(x - bw / 2, Math.min(y, zeroY), bw, Math.abs(y - zeroY));
       }
     }
@@ -696,12 +871,16 @@ function drawDMICanvas(data) {
       const x = xOf(i), y = yOf(sign * arr[i]);
       if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
   };
 
   drawLine(data.plusDI, 1, c.bull, 2);
   drawLine(data.minusDI, isMirror ? -1 : 1, c.bear, 2);
-  if (state.showSpread && isMirror) drawLine(data.spread, 1, c.accent, 1.5);
+  if (state.showSpread && isMirror) drawLine(data.spread, 1, c.accentLine, 1.5);
 
   for (let i = start; i < total; i++) {
     if (!data.flip[i]) continue;
@@ -712,7 +891,9 @@ function drawDMICanvas(data) {
     ctx.strokeStyle = c.bg; ctx.lineWidth = 1.5; ctx.stroke();
   }
 
-  ctx.fillStyle = c.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillStyle = c.mutedText;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
   const ticks = Math.min(6, Math.max(3, Math.floor(plotW / 110)));
   for (let t = 0; t < ticks; t++) {
     const idx = start + Math.round((t / (ticks - 1)) * (count - 1));
@@ -722,15 +903,17 @@ function drawDMICanvas(data) {
   }
 
   if (state.hoverIdx >= start && state.hoverIdx < total) {
-    const hx = xOf(state.hoverIdx);
-    ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = withAlpha(c.muted, 0.85);
-    ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, h - padB); ctx.stroke(); ctx.restore();
+    const hx = Math.round(xOf(state.hoverIdx)) + 0.5;
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = c.crosshair;
+    ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, h - padB); ctx.stroke();
+    ctx.restore();
   }
 }
 
-function drawMiniMirror(canvas, tfSummary) {
-  const { ctx, w, h } = prepCanvas(canvas);
-  const c = getColors();
+function drawMiniMirror(canvas, tfSummary, c, forceMeasure) {
+  const { ctx, w, h } = prepCanvas(canvas, forceMeasure);
   const pArr = tfSummary.miniPlus || [];
   const mArr = tfSummary.miniMinus || [];
   const fArr = tfSummary.miniFlips || [];
@@ -749,11 +932,11 @@ function drawMiniMirror(canvas, tfSummary) {
   const yOf = val => padY + ((maxDI - val) / (maxDI * 2)) * (h - padY * 2);
   const zeroY = yOf(0);
 
-  ctx.strokeStyle = withAlpha(c.muted, 0.7);
+  ctx.strokeStyle = c.zero;
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(padX, Math.round(zeroY) + 0.5); ctx.lineTo(w - padX, Math.round(zeroY) + 0.5); ctx.stroke();
 
-  const renderSide = (arr, sign, color) => {
+  const renderSide = (arr, sign, color, fill) => {
     ctx.beginPath();
     let started = false, lastX = padX;
     for (let i = 0; i < count; i++) {
@@ -764,7 +947,7 @@ function drawMiniMirror(canvas, tfSummary) {
     }
     if (started) {
       ctx.lineTo(lastX, zeroY); ctx.closePath();
-      ctx.fillStyle = withAlpha(color, 0.17); ctx.fill();
+      ctx.fillStyle = fill; ctx.fill();
     }
     ctx.beginPath(); started = false;
     for (let i = 0; i < count; i++) {
@@ -772,11 +955,11 @@ function drawMiniMirror(canvas, tfSummary) {
       const x = xOf(i), y = yOf(sign * arr[i]);
       if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = 1.65; ctx.lineJoin = 'round'; ctx.stroke();
   };
 
-  renderSide(pArr, 1, c.bull);
-  renderSide(mArr, -1, c.bear);
+  renderSide(pArr, 1, c.bull, c.bullFill);
+  renderSide(mArr, -1, c.bear, c.bearFill);
 
   for (let i = 0; i < count; i++) {
     if (!fArr[i]) continue;
@@ -785,46 +968,56 @@ function drawMiniMirror(canvas, tfSummary) {
   }
 }
 
-function renderStack(pair) {
+function renderStack(pair, forceMeasure = false) {
   if (!pair) return;
   document.getElementById('stackPairLabel').textContent = pair.symbol;
   const grid = document.getElementById('stackGrid');
-  grid.innerHTML = TIMEFRAMES.map(tf => {
-    const d = pair.tfs[tf.key];
-    if (!d) return '';
-    const isL = d.lastDir === 1, isS = d.lastDir === -1;
-    const badgeCls = isL ? 'bull' : isS ? 'bear' : '';
-    const lbl = isL ? (d.barsSinceFlip <= 2 ? '★ LONG' : 'LONG') : isS ? (d.barsSinceFlip <= 2 ? '★ SHORT' : 'SHORT') : 'FLAT';
-    return `
-      <button type="button" class="stack-card ${tf.key === state.tf ? 'active' : ''}" data-stacktf="${tf.key}">
+  if (grid.children.length !== TIMEFRAMES.length) {
+    lastStackSig = '';
+    grid.innerHTML = TIMEFRAMES.map(tf => `
+      <button type="button" class="stack-card" data-stacktf="${tf.key}">
         <div class="stack-head">
           <div>
             <span class="stack-tf">${tf.label}${tf.source === 'derived' ? '*' : ''}</span>
-            <span class="align-badge ${badgeCls}">${lbl}</span>
+            <span class="align-badge" data-badge></span>
           </div>
-          <span class="muted mono-sm">${d.isMirrorSync ? '⇄ sync' : d.barsSinceFlip < 999 ? `${d.barsSinceFlip}b` : '—'}</span>
+          <span class="muted mono-sm" data-meta></span>
         </div>
         <div class="stack-canvas-wrap"><canvas data-mini="${tf.key}"></canvas></div>
         <div class="stack-foot">
-          <span class="text-bull">+DI ${d.lastPlus.toFixed(1)}</span>
-          <span class="${d.lastSpread >= 0 ? 'text-bull' : 'text-bear'}">Δ ${fmtSigned(d.lastSpread, 1)}</span>
-          <span class="text-bear">−DI ${d.lastMinus.toFixed(1)}</span>
+          <span class="text-bull" data-p></span>
+          <span data-sp></span>
+          <span class="text-bear" data-m></span>
         </div>
-      </button>`;
-  }).join('');
+      </button>`).join('');
+  }
 
-  grid.querySelectorAll('canvas[data-mini]').forEach(cv => {
-    const d = pair.tfs[cv.dataset.mini];
-    if (d) drawMiniMirror(cv, d);
-  });
-  grid.querySelectorAll('button[data-stacktf]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.tf = btn.dataset.stacktf;
-      state.tab = 'chart';
-      state.hoverIdx = -1;
-      fetchCandles();
-      renderAll();
-    });
+  const c = getColors();
+  const nextSig = `${pair.symbol}|${state.tf}|${forceMeasure ? Date.now() : ''}|` +
+    TIMEFRAMES.map(tf => {
+      const d = pair.tfs[tf.key];
+      return d ? `${d.lastPlus}:${d.lastMinus}:${d.lastSpread}:${d.barsSinceFlip}:${d.isMirrorSync}` : '';
+    }).join(',');
+  if (nextSig === lastStackSig) return;
+  lastStackSig = nextSig;
+
+  TIMEFRAMES.forEach((tf, i) => {
+    const d = pair.tfs[tf.key];
+    const card = grid.children[i];
+    if (!d || !card) return;
+    const isL = d.lastDir === 1, isS = d.lastDir === -1;
+    card.classList.toggle('active', tf.key === state.tf);
+    const badge = card.querySelector('[data-badge]');
+    badge.className = `align-badge ${isL ? 'bull' : isS ? 'bear' : ''}`;
+    badge.textContent = isL ? (d.barsSinceFlip <= 2 ? '★ LONG' : 'LONG') : isS ? (d.barsSinceFlip <= 2 ? '★ SHORT' : 'SHORT') : 'FLAT';
+    card.querySelector('[data-meta]').textContent = d.isMirrorSync ? '⇄ sync' : d.barsSinceFlip < 999 ? `${d.barsSinceFlip}b` : '—';
+    card.querySelector('[data-p]').textContent = `+DI ${d.lastPlus.toFixed(1)}`;
+    const spEl = card.querySelector('[data-sp]');
+    spEl.className = d.lastSpread >= 0 ? 'text-bull' : 'text-bear';
+    spEl.textContent = `Δ ${fmtSigned(d.lastSpread, 1)}`;
+    card.querySelector('[data-m]').textContent = `−DI ${d.lastMinus.toFixed(1)}`;
+    const cv = card.querySelector('canvas');
+    drawMiniMirror(cv, d, c, forceMeasure);
   });
 }
 
@@ -842,11 +1035,14 @@ function renderScanner() {
   document.getElementById('scannerSummary').textContent = `${list.length} / ${pairs.length} Bybit USDT perps · DMI(${state.snapshot?.dmiOpts?.len || 14})`;
   const body = document.getElementById('scannerBody');
   if (list.length === 0) {
-    body.innerHTML = `<tr><td colspan="18" class="ctr muted" style="padding:20px;">No pairs match this filter.</td></tr>`;
+    if (lastScannerSig !== '__empty__') {
+      lastScannerSig = '__empty__';
+      body.innerHTML = `<tr><td colspan="18" class="ctr muted" style="padding:20px;">No pairs match this filter.</td></tr>`;
+    }
     return;
   }
 
-  body.innerHTML = list.map(p => {
+  const nextHtml = list.map(p => {
     const chg = p.ticker?.price24hPcnt;
     const fr = p.ticker?.fundingRate;
     const oi4 = p.oi?.oiChg4h;
@@ -860,8 +1056,8 @@ function renderScanner() {
       return `
         <td class="ctr" style="padding:4px 3px;">
           <button type="button" class="cell-btn ${isL ? 'bull' : isS ? 'bear' : ''} ${fresh ? 'fresh' : ''}"
-            data-osym="${p.symbol}" data-otf="${tf.key}"
-            title="${p.symbol} ${tf.label}: +DI ${d.lastPlus.toFixed(1)} / −DI ${d.lastMinus.toFixed(1)} (Δ ${fmtSigned(d.lastSpread, 1)})">
+            data-osym="${escHtml(p.symbol)}" data-otf="${tf.key}"
+            title="${escHtml(p.symbol)} ${tf.label}: +DI ${d.lastPlus.toFixed(1)} / −DI ${d.lastMinus.toFixed(1)} (Δ ${fmtSigned(d.lastSpread, 1)})">
             ${fresh ? '★' : ''}${isL ? 'L' : isS ? 'S' : '·'}${d.isMirrorSync ? '⇄' : ''}
           </button>
         </td>`;
@@ -869,7 +1065,7 @@ function renderScanner() {
     const alignCls = p.align.bias === 'LONG' ? 'text-bull' : p.align.bias === 'SHORT' ? 'text-bear' : 'muted';
     return `
       <tr>
-        <td class="sticky-col">${p.symbol}</td>
+        <td class="sticky-col">${escHtml(p.symbol)}</td>
         <td class="num">$${fmtPrice(p.price)}</td>
         <td class="num ${Number.isFinite(chg) ? (chg >= 0 ? 'text-bull' : 'text-bear') : 'muted'}">${Number.isFinite(chg) ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%` : '—'}</td>
         <td class="num ${Number.isFinite(fr) ? (fr >= 0 ? 'text-bull' : 'text-bear') : 'muted'}">${fmtFunding(fr)}</td>
@@ -878,26 +1074,14 @@ function renderScanner() {
         ${cells}
         <td class="num ${anomCls}" title="${escHtml((anom.drivers || []).join(' · '))}">${anom.score}</td>
         <td class="num ${alignCls}"><strong>${p.align.score}/9 ${p.align.bias}</strong></td>
-        <td class="ctr"><button type="button" class="rm-btn" data-rm="${p.symbol}" title="Remove ${p.symbol}">×</button></td>
+        <td class="ctr"><button type="button" class="rm-btn" data-rm="${escHtml(p.symbol)}" title="Remove ${escHtml(p.symbol)}">×</button></td>
       </tr>`;
   }).join('');
 
-  body.querySelectorAll('button[data-osym]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.symbol = btn.dataset.osym;
-      state.tf = btn.dataset.otf;
-      state.tab = 'chart';
-      state.hoverIdx = -1;
-      fetchCandles();
-      renderAll();
-    });
-  });
-
-  body.querySelectorAll('button[data-rm]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      await fetch(`/api/symbols/${encodeURIComponent(btn.dataset.rm)}`, { method: 'DELETE' });
-    });
-  });
+  if (nextHtml !== lastScannerSig) {
+    lastScannerSig = nextHtml;
+    body.innerHTML = nextHtml;
+  }
 }
 
 function renderFootprint() {
@@ -905,6 +1089,9 @@ function renderFootprint() {
   document.getElementById('fpSymbolLabel').textContent = sym;
   const fp = state.footprint;
   if (!fp || fp.symbol !== sym) return;
+  const sig = `${fp.symbol}|${fp.updatedAt}`;
+  if (sig === lastFpSig) return;
+  lastFpSig = sig;
 
   // 1. Block / RPI / Basis
   const b = fp.basis || {};
@@ -998,7 +1185,7 @@ function renderFootprint() {
     ? `<span class="muted mono-sm">Listening to allLiquidation stream…</span>`
     : recentLiq.slice(0, 8).map(e => `
       <div class="fp-row">
-        <span class="fp-pill ${e.liqSide === 'LONG' ? 'high' : 'bull'}">${e.liqSide} LIQ</span>
+        <span class="fp-pill ${e.liqSide === 'LONG' ? 'high' : 'bull'}">${escHtml(e.liqSide)} LIQ</span>
         <span class="mono-num">${fmtUsdCompact(e.usd)} @ $${fmtPrice(e.price)}</span>
         <span class="mono-sm muted">${new Date(e.t).toISOString().slice(11, 19)}</span>
       </div>`).join('');
@@ -1016,7 +1203,7 @@ function renderFootprint() {
   newsEl.innerHTML = news.length === 0
     ? `<span class="muted mono-sm">No official announcements loaded yet.</span>`
     : news.slice(0, 10).map(n => `
-      <a class="fp-row fp-row-link" href="${escHtml(n.url || '#')}" target="_blank" rel="noopener noreferrer">
+      <a class="fp-row fp-row-link" href="${escHtml(safeUrl(n.url))}" target="_blank" rel="noopener noreferrer">
         <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;">
           <span class="fp-pill ${escHtml(n.severity || 'info')}">${escHtml(n.catalystTag || 'NOTICE')}</span>
           <span class="mono-sm muted">${new Date(n.ts).toISOString().slice(0, 16).replace('T', ' ')}</span>
@@ -1043,16 +1230,19 @@ function renderAlerts() {
   document.getElementById('alertFilterCount').textContent = `${filtered.length} flip signal${filtered.length === 1 ? '' : 's'}`;
   const body = document.getElementById('alertsBody');
   if (filtered.length === 0) {
-    body.innerHTML = `<tr><td colspan="9" class="ctr muted" style="padding:20px;">No signals match the active filters.</td></tr>`;
+    if (lastAlertsSig !== '__empty__') {
+      lastAlertsSig = '__empty__';
+      body.innerHTML = `<tr><td colspan="9" class="ctr muted" style="padding:20px;">No signals match the active filters.</td></tr>`;
+    }
     return;
   }
-  body.innerHTML = filtered.slice(0, 80).map(a => {
+  const nextHtml = filtered.slice(0, 80).map(a => {
     const isL = a.dir === 'LONG';
     return `
-      <tr data-asym="${a.symbol}" data-atf="${a.tf}" style="cursor:pointer;">
+      <tr data-asym="${escHtml(a.symbol)}" data-atf="${escHtml(a.tf)}" style="cursor:pointer;">
         <td class="muted mono-sm">${fmtTimeFull(a.t)}</td>
-        <td class="mono-sm"><strong>${a.symbol}</strong></td>
-        <td class="ctr"><span class="meta-chip mono-sm">${a.tf}</span></td>
+        <td class="mono-sm"><strong>${escHtml(a.symbol)}</strong></td>
+        <td class="ctr"><span class="meta-chip mono-sm">${escHtml(a.tf)}</span></td>
         <td class="${isL ? 'text-bull' : 'text-bear'} mono-sm"><strong>${isL ? '▲ LONG' : '▼ SHORT'}</strong></td>
         <td class="num text-bull">${a.plus.toFixed(1)}</td>
         <td class="num text-bear">${a.minus.toFixed(1)}</td>
@@ -1061,20 +1251,13 @@ function renderAlerts() {
         <td class="ctr muted mono-sm">${a.confirm ? 'closed' : 'live'}${a.mirrorSync ? ' ⇄' : ''}</td>
       </tr>`;
   }).join('');
-
-  body.querySelectorAll('tr[data-asym]').forEach(tr => {
-    tr.addEventListener('click', () => {
-      state.symbol = tr.dataset.asym;
-      state.tf = tr.dataset.atf;
-      state.tab = 'chart';
-      state.hoverIdx = -1;
-      fetchCandles();
-      renderAll();
-    });
-  });
+  if (nextHtml !== lastAlertsSig) {
+    lastAlertsSig = nextHtml;
+    body.innerHTML = nextHtml;
+  }
 }
 
-function renderAll() {
+function renderAll(forceMeasure = false) {
   renderHeaderStatus();
   renderTabs();
   renderPairStrip();
@@ -1082,10 +1265,10 @@ function renderAll() {
   if (state.tab === 'chart') {
     renderMTFStrip(pair);
     renderSnapshot(pair);
-    requestAnimationFrame(renderChartArea);
+    renderChartArea(forceMeasure);
   } else if (state.tab === 'stack') {
     renderMTFStrip(pair);
-    requestAnimationFrame(() => renderStack(pair));
+    renderStack(pair, forceMeasure);
   } else if (state.tab === 'scanner') {
     renderScanner();
   } else if (state.tab === 'footprint') {
@@ -1096,59 +1279,152 @@ function renderAll() {
   document.getElementById('lastUpdateText').textContent = `UTC ${new Date().toISOString().slice(11, 19)} · DMI(${state.snapshot?.dmiOpts?.len || 14})`;
 }
 
-// ── Crosshair Hover ──
+// ── Crosshair Hover (rAF-throttled + cached rect for zero reflow lag) ──
 function bindHover(id) {
   const cv = document.getElementById(id);
+  const updateRect = () => measureCanvas(cv);
   const move = e => {
     const data = state.candles;
     if (!data?.bars?.length) return;
-    const rect = cv.getBoundingClientRect();
+    let m = canvasMetrics.get(cv);
+    if (!m) m = updateRect();
     const cx = e.touches ? e.touches[0].clientX : e.clientX;
-    const x = cx - rect.left;
+    const x = cx - m.left;
     const padL = 8, padR = 76;
-    const ratio = (x - padL) / Math.max(1, rect.width - padL - padR);
+    const ratio = (x - padL) / Math.max(1, m.w - padL - padR);
     const total = data.bars.length;
     const count = Math.min(state.barsCount, total);
     const start = total - count;
-    state.hoverIdx = ratio < 0 || ratio > 1 ? -1 : Math.min(total - 1, Math.max(start, start + Math.floor(ratio * count)));
-    renderChartArea();
+    const nextIdx = ratio < 0 || ratio > 1 ? -1 : Math.min(total - 1, Math.max(start, start + Math.floor(ratio * count)));
+    if (nextIdx === state.hoverIdx) return;
+    state.hoverIdx = nextIdx;
+    scheduleChartDraw();
   };
-  cv.addEventListener('mousemove', move);
+  cv.addEventListener('pointerenter', updateRect, { passive: true });
+  cv.addEventListener('touchstart', updateRect, { passive: true });
+  cv.addEventListener('mousemove', move, { passive: true });
   cv.addEventListener('touchmove', move, { passive: true });
-  cv.addEventListener('mouseleave', () => { state.hoverIdx = -1; renderChartArea(); });
+  cv.addEventListener('mouseleave', () => {
+    if (state.hoverIdx === -1) return;
+    state.hoverIdx = -1;
+    scheduleChartDraw();
+  }, { passive: true });
 }
 
-// ── Event Bindings ──
+// ── Polling & Event Delegation ──
 function syncFootprintPolling() {
   if (footprintPollTimer) {
     clearInterval(footprintPollTimer);
     footprintPollTimer = null;
   }
   if (state.tab === 'footprint') {
+    lastFpSig = '';
     fetchFootprint();
     footprintPollTimer = setInterval(() => {
-      if (state.tab === 'footprint') fetchFootprint();
+      if (state.tab === 'footprint' && !document.hidden) fetchFootprint();
     }, 10000);
   }
 }
 
+function syncThemeMeta(theme) {
+  const meta = document.getElementById('metaThemeColor');
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#dfe5ec' : '#0b0e13');
+}
+
 function bindEvents() {
+  // Tabs
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (state.tab === btn.dataset.tab) return;
       state.tab = btn.dataset.tab;
+      clearCanvasMetrics();
+      lastStackSig = '';
       syncFootprintPolling();
-      renderAll();
+      renderAll(true);
     });
   });
 
-  document.getElementById('fpRefreshBtn').addEventListener('click', () => fetchFootprint());
+  // Delegated click: Pair strip
+  document.getElementById('pairStrip').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-sym]');
+    if (!btn || btn.dataset.sym === state.symbol) return;
+    state.symbol = btn.dataset.sym;
+    state.hoverIdx = -1;
+    lastStackSig = '';
+    lastFpSig = '';
+    fetchCandles();
+    if (state.tab === 'footprint') fetchFootprint();
+    renderAll();
+  });
+
+  // Delegated click: 9-TF mini grid
+  document.getElementById('tfGrid').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-tf]');
+    if (!btn || btn.dataset.tf === state.tf) return;
+    state.tf = btn.dataset.tf;
+    state.hoverIdx = -1;
+    fetchCandles();
+    renderAll();
+  });
+
+  // Delegated click: 9-TF stack
+  document.getElementById('stackGrid').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-stacktf]');
+    if (!btn) return;
+    state.tf = btn.dataset.stacktf;
+    state.tab = 'chart';
+    state.hoverIdx = -1;
+    clearCanvasMetrics();
+    fetchCandles();
+    renderAll(true);
+  });
+
+  // Delegated click: Scanner cells & remove
+  document.getElementById('scannerBody').addEventListener('click', async e => {
+    const cell = e.target.closest('button[data-osym]');
+    if (cell) {
+      state.symbol = cell.dataset.osym;
+      state.tf = cell.dataset.otf;
+      state.tab = 'chart';
+      state.hoverIdx = -1;
+      clearCanvasMetrics();
+      fetchCandles();
+      renderAll(true);
+      return;
+    }
+    const rm = e.target.closest('button[data-rm]');
+    if (rm) {
+      await fetch(`/api/symbols/${encodeURIComponent(rm.dataset.rm)}`, { method: 'DELETE' });
+    }
+  });
+
+  // Delegated click: Alerts table
+  document.getElementById('alertsBody').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-asym]');
+    if (!tr) return;
+    state.symbol = tr.dataset.asym;
+    state.tf = tr.dataset.atf;
+    state.tab = 'chart';
+    state.hoverIdx = -1;
+    clearCanvasMetrics();
+    fetchCandles();
+    renderAll(true);
+  });
+
+  document.getElementById('fpRefreshBtn').addEventListener('click', () => {
+    lastFpSig = '';
+    fetchFootprint();
+  });
 
   document.getElementById('themeToggleBtn').addEventListener('click', () => {
     const cur = document.documentElement.getAttribute('data-theme') || 'dark';
     const next = cur === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('dmi_theme', next);
-    renderAll();
+    syncThemeMeta(next);
+    invalidatePalette();
+    lastStackSig = '';
+    renderAll(true);
   });
 
   document.getElementById('mobileSettingsBtn').addEventListener('click', () => {
@@ -1173,10 +1449,10 @@ function bindEvents() {
     pushConfig({ rule: e.target.value });
   });
 
-  document.getElementById('modeMirrorBtn').addEventListener('click', () => { state.chartMode = 'mirror'; renderChartArea(); });
-  document.getElementById('modeOverlayBtn').addEventListener('click', () => { state.chartMode = 'overlay'; renderChartArea(); });
-  document.getElementById('barsCountSelect').addEventListener('change', e => { state.barsCount = Number(e.target.value); state.hoverIdx = -1; renderChartArea(); });
-  document.getElementById('showSpreadChk').addEventListener('change', e => { state.showSpread = e.target.checked; renderChartArea(); });
+  document.getElementById('modeMirrorBtn').addEventListener('click', () => { state.chartMode = 'mirror'; scheduleChartDraw(); });
+  document.getElementById('modeOverlayBtn').addEventListener('click', () => { state.chartMode = 'overlay'; scheduleChartDraw(); });
+  document.getElementById('barsCountSelect').addEventListener('change', e => { state.barsCount = Number(e.target.value); state.hoverIdx = -1; scheduleChartDraw(); });
+  document.getElementById('showSpreadChk').addEventListener('change', e => { state.showSpread = e.target.checked; scheduleChartDraw(); });
 
   document.querySelectorAll('.pill-btn').forEach(b => {
     b.addEventListener('click', () => { state.scanFilter = b.dataset.scanfilter; renderScanner(); });
@@ -1202,6 +1478,8 @@ function bindEvents() {
       } else {
         input.value = '';
         state.symbol = data.pair.symbol;
+        lastStackSig = '';
+        lastFpSig = '';
         fetchCandles();
         if (state.tab === 'footprint') fetchFootprint();
       }
@@ -1213,14 +1491,33 @@ function bindEvents() {
 
   bindHover('priceCanvas');
   bindHover('dmiCanvas');
-  window.addEventListener('resize', () => renderAll());
+
+  window.addEventListener('resize', () => {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      clearCanvasMetrics();
+      if (state.tab === 'chart') renderChartArea(true);
+      else if (state.tab === 'stack') renderStack(activePair(), true);
+    });
+  }, { passive: true });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && dirtyAll) {
+      dirtyAll = false;
+      renderAll();
+      if (state.tab === 'chart') fetchCandles();
+      if (state.tab === 'footprint') fetchFootprint();
+    }
+  });
 }
 
 // ── Boot ──
 const savedTheme = localStorage.getItem('dmi_theme');
-if (savedTheme === 'light' || savedTheme === 'dark') {
-  document.documentElement.setAttribute('data-theme', savedTheme);
-}
+const initialTheme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
+document.documentElement.setAttribute('data-theme', initialTheme);
+syncThemeMeta(initialTheme);
+invalidatePalette();
 bindEvents();
 fetchState().catch(err => console.error('Initial state fetch failed:', err));
 connectWS();

@@ -1,7 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="40" fill="#0d1117"/>
-  <rect x="8" y="8" width="176" height="176" rx="34" fill="#141a23" stroke="#283242" stroke-width="4"/>
-  <line x1="28" y1="96" x2="164" y2="96" stroke="#8b98aa" stroke-width="4" stroke-dasharray="8 8" stroke-linecap="round"/>
-  <path d="M28 96 L64 48 L100 72 L136 32 L164 56" fill="none" stroke="#22c57e" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M28 96 L64 144 L100 120 L136 160 L164 136" fill="none" stroke="#ef4b5e" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d2430"/>
+      <stop offset="100%" stop-color="#0b0e13"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.22"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="40" fill="#0b0e13"/>
+  <rect x="8" y="8" width="176" height="176" rx="34" fill="url(#bg)" stroke="url(#rim)" stroke-width="4"/>
+  <line x1="28" y1="96" x2="164" y2="96" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="4" stroke-dasharray="8 8" stroke-linecap="round"/>
+  <path d="M28 96 L64 48 L100 72 L136 32 L164 56" fill="none" stroke="#2ad38d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M28 96 L64 144 L100 120 L136 160 L164 136" fill="none" stroke="#f0566b" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

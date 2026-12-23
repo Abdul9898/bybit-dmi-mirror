@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d1117" />
+  <meta name="theme-color" content="#0b0e13" id="metaThemeColor" />
+  <meta name="color-scheme" content="dark light" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="DMI Mirror" />
@@ -13,160 +14,315 @@
   <title>Bybit DMI Mirror — Android (+DI/−DI · Absorption · NO ADX)</title>
   <style>
     :root, [data-theme="dark"] {
-      --bg: #0d1117;
-      --surface: #141a23;
-      --surface-2: #1c2430;
-      --border: #283242;
-      --border-soft: #1f2835;
-      --fg: #eef2f7;
-      --muted: #8b98aa;
-      --accent: #38bdf8;
-      --accent-fg: #071018;
-      --bull: #22c57e;
-      --bear: #ef4b5e;
-      --warn: #f5a623;
+      color-scheme: dark;
+      --bg: #0b0e13;
+      --bg-top: #1d2430;
+      --surface: #13171f;
+      --surface-grad: linear-gradient(180deg, rgba(235, 241, 250, 0.068) 0%, rgba(19, 23, 31, 0.98) 54%, rgba(14, 17, 24, 0.99) 100%);
+      --surface-2: #1a202a;
+      --surface-2-grad: linear-gradient(180deg, rgba(235, 241, 250, 0.055) 0%, rgba(24, 29, 39, 0.95) 100%);
+      --border: rgba(203, 214, 229, 0.18);
+      --border-strong: rgba(226, 233, 242, 0.34);
+      --border-soft: rgba(203, 214, 229, 0.1);
+      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+      --specular-soft: inset 0 1px 0 rgba(255, 255, 255, 0.065);
+      --shadow-card: 0 10px 26px rgba(0, 0, 0, 0.34);
+      --fg: #f1f5f9;
+      --fg-silver: #d4dce8;
+      --muted: #93a0b2;
+      --accent: #dbe2ec;
+      --accent-grad: linear-gradient(180deg, #f3f6fa 0%, #cfd8e3 52%, #aeb9c9 100%);
+      --accent-border: rgba(241, 245, 249, 0.72);
+      --accent-fg: #0b0e13;
+      --accent-soft: rgba(219, 226, 236, 0.14);
+      --bull: #2ad38d;
+      --bear: #f0566b;
+      --warn: #ebb352;
+      --track: rgba(203, 214, 229, 0.09);
+      --nav-bg: rgba(13, 17, 23, 0.84);
     }
     [data-theme="light"] {
-      --bg: #f4f6f9;
-      --surface: #ffffff;
-      --surface-2: #eef1f5;
-      --border: #d2d9e2;
-      --border-soft: #e3e8ee;
-      --fg: #131922;
-      --muted: #5f6c7d;
-      --accent: #0284c7;
-      --accent-fg: #ffffff;
-      --bull: #15803d;
-      --bear: #dc2626;
-      --warn: #b45309;
+      color-scheme: light;
+      --bg: #dfe5ec;
+      --bg-top: #f7f9fc;
+      --surface: #f4f6f9;
+      --surface-grad: linear-gradient(180deg, #ffffff 0%, #f3f6fa 60%, #e9edf3 100%);
+      --surface-2: #e7ecf2;
+      --surface-2-grad: linear-gradient(180deg, #f8fafc 0%, #e6ebf2 100%);
+      --border: rgba(71, 85, 105, 0.22);
+      --border-strong: rgba(51, 65, 85, 0.4);
+      --border-soft: rgba(71, 85, 105, 0.13);
+      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      --specular-soft: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      --shadow-card: 0 8px 20px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+      --fg: #11161f;
+      --fg-silver: #2f3a48;
+      --muted: #566375;
+      --accent: #2c3542;
+      --accent-grad: linear-gradient(180deg, #4b5768 0%, #2d3643 56%, #1f2630 100%);
+      --accent-border: rgba(31, 38, 48, 0.7);
+      --accent-fg: #f4f7fb;
+      --accent-soft: rgba(44, 53, 66, 0.12);
+      --bull: #0f8f58;
+      --bear: #cb2c44;
+      --warn: #b36b09;
+      --track: rgba(51, 65, 85, 0.11);
+      --nav-bg: rgba(244, 246, 249, 0.88);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0;
-      background: var(--bg); color: var(--fg);
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 380px at 50% -120px, var(--bg-top) 0%, transparent 72%),
+        var(--bg);
+      background-attachment: fixed;
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
       font-size: 13px; line-height: 1.4;
       overscroll-behavior-y: contain;
+      -webkit-font-smoothing: antialiased;
     }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
     .bull { color: var(--bull); }
     .bear { color: var(--bear); }
     .warn { color: var(--warn); }
     .muted { color: var(--muted); }
     .hidden { display: none !important; }
 
-    .app { max-width: 960px; margin: 0 auto; padding: 10px 10px calc(76px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+    .app {
+      max-width: 960px; margin: 0 auto;
+      padding: 10px 10px calc(80px + env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 10px;
+    }
 
-    .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px 8px; border-bottom: 1px solid var(--border); }
+    .header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 11px;
+      border-radius: 14px;
+      background: var(--surface-grad);
+      border: 1px solid var(--border);
+      box-shadow: var(--specular), var(--shadow-card);
+    }
     .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .logo { width: 32px; height: 32px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
-    .sub { font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: var(--surface-2-grad);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--specular-soft);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    h1 { margin: 0; font-size: 15.5px; font-weight: 700; letter-spacing: -0.025em; color: var(--fg); }
+    .sub { font-size: 10.5px; color: var(--muted); font-family: ui-monospace, monospace; letter-spacing: 0.02em; }
     .h-actions { display: flex; align-items: center; gap: 6px; }
-    .status-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-family: ui-monospace, monospace; font-weight: 600; padding: 5px 8px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
-    .dot.live { background: var(--bull); }
-    .dot.err { background: var(--bear); }
-    .icon-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-size: 14px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 10.5px; font-family: ui-monospace, monospace; font-weight: 650;
+      padding: 5px 9px; border-radius: 99px;
+      background: var(--surface-2-grad);
+      border: 1px solid var(--border);
+      box-shadow: var(--specular-soft);
+      color: var(--fg-silver);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); transition: background-color 0.2s, box-shadow 0.2s; }
+    .dot.live { background: var(--bull); box-shadow: 0 0 7px rgba(42, 211, 141, 0.55); }
+    .dot.err { background: var(--bear); box-shadow: 0 0 7px rgba(240, 86, 107, 0.5); }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2-grad);
+      box-shadow: var(--specular-soft);
+      color: var(--fg-silver); font-size: 14px;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.14s ease;
+    }
+    .icon-btn:active { transform: scale(0.95); }
 
-    .banner { padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--warn); display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+    .banner {
+      padding: 11px 12px; border-radius: 12px;
+      background: var(--surface-grad);
+      border: 1px solid var(--warn);
+      box-shadow: var(--specular), var(--shadow-card);
+      display: flex; flex-direction: column; gap: 8px; font-size: 12px;
+    }
     .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 36px; }
-    .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2-grad);
+      color: var(--fg);
+      border-radius: 9px; padding: 8px 13px;
+      font-size: 12px; font-weight: 600;
+      cursor: pointer; min-height: 36px;
+      box-shadow: var(--specular-soft);
+      transition: transform 0.12s ease, opacity 0.14s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--accent-grad);
+      color: var(--accent-fg);
+      border-color: var(--accent-border);
+      font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
 
-    .pair-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .pair-row {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
     .pair-row::-webkit-scrollbar { display: none; }
-    .pair-pill { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; min-height: 38px; }
-    .pair-pill.active { border-color: var(--accent); color: var(--fg); }
+    .pair-pill {
+      flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 11px; border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-grad);
+      box-shadow: var(--specular-soft);
+      color: var(--muted); font-size: 12px; font-weight: 600;
+      cursor: pointer; min-height: 38px;
+      transition: border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+    }
+    .pair-pill:active { transform: scale(0.97); }
+    .pair-pill.active {
+      border-color: var(--accent-border);
+      color: var(--fg);
+      background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
     .pdot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
     .pdot.bull { background: var(--bull); }
     .pdot.bear { background: var(--bear); }
 
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 11px; }
-    .card.wall-hot { border-color: var(--warn); }
+    .card {
+      background: var(--surface-grad);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px;
+      box-shadow: var(--specular), var(--shadow-card);
+      contain: layout style;
+    }
+    .card.wall-hot { border-color: color-mix(in srgb, var(--warn) 68%, var(--border)); }
 
     .ticker-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .ticker-sym { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 700; }
-    .ticker-price { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 700; }
+    .ticker-sym { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 700; color: var(--fg); }
+    .ticker-price { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 700; color: var(--fg); }
     .ticker-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; }
-    .ticker-meta strong { color: var(--fg); }
+    .ticker-meta strong { color: var(--fg-silver); }
     .align-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
-    .align-badge { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); white-space: nowrap; }
-    .align-badge.bull { border-color: var(--bull); color: var(--bull); }
-    .align-badge.bear { border-color: var(--bear); color: var(--bear); }
-    .align-badge.warn { border-color: var(--warn); color: var(--warn); }
+    .align-badge {
+      font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700;
+      padding: 3px 8px; border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2-grad);
+      box-shadow: var(--specular-soft);
+      color: var(--fg-silver);
+      white-space: nowrap;
+    }
+    .align-badge.bull { border-color: color-mix(in srgb, var(--bull) 55%, var(--border)); color: var(--bull); }
+    .align-badge.bear { border-color: color-mix(in srgb, var(--bear) 55%, var(--border)); color: var(--bear); }
+    .align-badge.warn { border-color: color-mix(in srgb, var(--warn) 60%, var(--border)); color: var(--warn); }
     .gauge { flex: 1; display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; height: 6px; }
-    .gseg { border-radius: 2px; background: var(--border); }
+    .gseg { border-radius: 99px; background: var(--track); transition: background-color 0.2s ease; }
     .gseg.bull { background: var(--bull); }
     .gseg.bear { background: var(--bear); }
 
     .tf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
     @media (min-width: 680px) { .tf-grid { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
-    .tf-btn { text-align: left; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--fg); cursor: pointer; }
-    .tf-btn.active { border-color: var(--accent); }
-    .tf-btn.wall { border-color: var(--warn); }
+    .tf-btn {
+      text-align: left; padding: 7px 8px; border-radius: 9px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface-2-grad);
+      box-shadow: var(--specular-soft);
+      color: var(--fg); cursor: pointer;
+      transition: border-color 0.14s ease, transform 0.1s ease;
+    }
+    .tf-btn:active { transform: scale(0.97); }
+    .tf-btn.active {
+      border-color: var(--accent-border);
+      background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface-2) 100%);
+    }
+    .tf-btn.wall { border-color: color-mix(in srgb, var(--warn) 65%, var(--border)); }
     .tf-line { display: flex; justify-content: space-between; align-items: center; font-family: ui-monospace, monospace; font-size: 11px; gap: 2px; }
-    .tf-bar { margin-top: 4px; height: 4px; border-radius: 99px; background: var(--surface); display: flex; overflow: hidden; }
+    .tf-bar { margin-top: 4px; height: 4px; border-radius: 99px; background: var(--track); display: flex; overflow: hidden; }
     .tf-bar .h { width: 50%; display: flex; }
     .tf-bar .h.r { justify-content: flex-end; }
-    .tf-bar .c { width: 1px; background: var(--border); }
-    .tf-bar .f { height: 100%; }
+    .tf-bar .c { width: 1px; background: var(--border-strong); }
+    .tf-bar .f { height: 100%; transition: width 0.18s ease-out; }
     .tf-bar .f.bull { background: var(--bull); }
     .tf-bar .f.bear { background: var(--bear); }
 
     .chart-card { padding: 0; overflow: hidden; }
-    .chart-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border-soft); flex-wrap: wrap; }
-    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
-    .seg button { border: 0; background: var(--surface-2); color: var(--muted); padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .chart-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      background: rgba(255, 255, 255, 0.02);
+      flex-wrap: wrap;
+    }
+    .seg {
+      display: inline-flex; border: 1px solid var(--border);
+      border-radius: 8px; overflow: hidden;
+      background: var(--surface-2);
+      box-shadow: var(--specular-soft);
+    }
+    .seg button {
+      border: 0; background: transparent; color: var(--muted);
+      padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
     .seg button + button { border-left: 1px solid var(--border); }
-    .seg button.active { background: var(--accent); color: var(--accent-fg); }
+    .seg button.active { background: var(--accent-grad); color: var(--accent-fg); font-weight: 700; }
     .readout { font-family: ui-monospace, monospace; font-size: 11px; display: flex; gap: 8px; flex-wrap: wrap; }
-    .canvas-box { padding: 6px 6px 4px; }
+    .canvas-box { padding: 6px 6px 4px; contain: layout style paint; }
     .canvas-lbl { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; padding: 0 4px 3px; flex-wrap: wrap; }
-    .cv-price { width: 100%; height: 225px; }
-    .cv-dmi { width: 100%; height: 210px; }
+    .cv-price { width: 100%; height: 228px; }
+    .cv-dmi { width: 100%; height: 214px; }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     .sep { height: 1px; background: var(--border-soft); margin: 0 8px; }
 
-    .bal-track { height: 10px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); display: flex; overflow: hidden; margin: 6px 0; }
+    .bal-track { height: 10px; border-radius: 99px; background: var(--track); border: 1px solid var(--border); display: flex; overflow: hidden; margin: 6px 0; }
     .bal-track .h { width: 50%; display: flex; }
     .bal-track .h.r { justify-content: flex-end; }
-    .bal-track .c { width: 1px; background: var(--border); }
-    .bal-track .f.bull { background: var(--bull); height: 100%; }
-    .bal-track .f.bear { background: var(--bear); height: 100%; }
+    .bal-track .c { width: 1px; background: var(--border-strong); }
+    .bal-track .f { height: 100%; transition: width 0.2s ease-out; }
+    .bal-track .f.bull { background: var(--bull); }
+    .bal-track .f.bear { background: var(--bear); }
 
-    .er-track { height: 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: 6px 0; }
-    .er-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.2s; }
+    .er-track { height: 8px; border-radius: 99px; background: var(--track); border: 1px solid var(--border); overflow: hidden; margin: 6px 0; }
+    .er-fill { height: 100%; border-radius: 99px; background: var(--accent-grad); transition: width 0.2s ease-out; }
     .er-fill.hot { background: var(--warn); }
 
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .stats, .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
     .stat-k { font-size: 11px; color: var(--muted); }
-    .stat-v { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; margin-top: 1px; }
+    .stat-v { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; margin-top: 1px; color: var(--fg); }
     .wall-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--muted); }
 
     .stack-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
     @media (min-width: 600px) { .stack-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (min-width: 860px) { .stack-grid { grid-template-columns: repeat(3, 1fr); } }
-    .stack-cv { width: 100%; height: 92px; margin: 6px 0; }
+    .stack-cv { width: 100%; height: 94px; margin: 6px 0; }
 
     .filter-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-    .f-pill { border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); border-radius: 7px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
-    .f-pill.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+    .f-pill {
+      border: 1px solid var(--border);
+      background: var(--surface-2-grad);
+      color: var(--muted); border-radius: 8px;
+      padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+      box-shadow: var(--specular-soft);
+    }
+    .f-pill.active { background: var(--accent-grad); color: var(--accent-fg); border-color: var(--accent-border); font-weight: 700; }
 
     .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 780px; }
     th, td { padding: 8px 6px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
-    th { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); text-align: left; }
-    .num { text-align: right; font-family: ui-monospace, monospace; }
+    th { font-family: ui-monospace, monospace; font-size: 11px; color: var(--fg-silver); text-align: left; }
+    .num { text-align: right; font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
     .ctr { text-align: center; }
-    .sticky { position: sticky; left: 0; background: var(--surface); z-index: 2; font-family: ui-monospace, monospace; font-weight: 700; }
+    .sticky { position: sticky; left: 0; background: var(--surface); z-index: 2; font-family: ui-monospace, monospace; font-weight: 700; border-right: 1px solid var(--border-soft); }
     .cell-b { width: 100%; border: 0; border-radius: 5px; padding: 6px 4px; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; cursor: pointer; background: transparent; color: var(--muted); }
-    .cell-b.bull { background: rgba(34, 197, 126, 0.16); color: var(--bull); }
-    .cell-b.bear { background: rgba(239, 75, 94, 0.16); color: var(--bear); }
+    .cell-b.bull { background: rgba(42, 211, 141, 0.14); color: var(--bull); }
+    .cell-b.bear { background: rgba(240, 86, 107, 0.14); color: var(--bear); }
     .cell-b.fresh { outline: 1px solid currentColor; }
     .wall-tag { display: inline-block; font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); }
-    .wall-tag.hot { border-color: var(--warn); color: var(--warn); background: rgba(245, 166, 35, 0.12); }
-    .wall-tag.brk { border-color: var(--bull); color: var(--bull); background: rgba(34, 197, 126, 0.12); }
+    .wall-tag.hot { border-color: color-mix(in srgb, var(--warn) 60%, var(--border)); color: var(--warn); background: rgba(235, 179, 82, 0.12); }
+    .wall-tag.brk { border-color: color-mix(in srgb, var(--bull) 55%, var(--border)); color: var(--bull); background: rgba(42, 211, 141, 0.12); }
 
     .add-row { display: flex; gap: 6px; margin-bottom: 8px; }
     .add-row input, select {
@@ -174,47 +330,77 @@
       border: 1px solid var(--border); border-radius: 8px;
       padding: 8px 10px; font-size: 13px; font-family: ui-monospace, monospace;
       min-height: 38px;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
     }
     .add-row input { flex: 1; min-width: 0; }
+    .add-row input:focus, select:focus { outline: none; border-color: var(--accent); }
 
     .bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-      background: var(--surface);
+      background: var(--nav-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border-top: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
       display: grid; grid-template-columns: repeat(5, 1fr);
-      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-      gap: 2px;
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+      gap: 4px;
     }
     .nav-btn {
-      border: 0; background: transparent; color: var(--muted);
-      border-radius: 8px; padding: 6px 2px;
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      border-radius: 10px; padding: 6px 2px;
       font-size: 10.5px; font-weight: 600;
       display: flex; flex-direction: column; align-items: center; gap: 2px;
       cursor: pointer; min-height: 46px; justify-content: center;
+      transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
     }
-    .nav-btn.active { color: var(--accent); background: var(--surface-2); }
+    .nav-btn:active { transform: scale(0.95); }
+    .nav-btn.active {
+      color: var(--fg);
+      border-color: var(--border-strong);
+      background: linear-gradient(180deg, var(--accent-soft) 0%, transparent 100%);
+      box-shadow: var(--specular-soft);
+    }
     .nav-ico { font-size: 15px; line-height: 1; }
-    .fp-tag { font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
-    .fp-tag.warn { color: var(--warn); border-color: var(--warn); }
-    .fp-tag.bear { color: var(--bear); border-color: var(--bear); }
-    .fp-tag.bull { color: var(--bull); border-color: var(--bull); }
-    .fp-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 6px; background: var(--surface-2); font-size: 11px; }
+    .fp-tag { font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); color: var(--fg-silver); }
+    .fp-tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 60%, var(--border)); }
+    .fp-tag.bear { color: var(--bear); border-color: color-mix(in srgb, var(--bear) 55%, var(--border)); }
+    .fp-tag.bull { color: var(--bull); border-color: color-mix(in srgb, var(--bull) 55%, var(--border)); }
+    .fp-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 7px; background: var(--surface-2-grad); border: 1px solid var(--border-soft); font-size: 11px; }
     .fp-cluster { display: grid; grid-template-columns: 70px 44px 1fr 56px; align-items: center; gap: 6px; font-size: 11px; }
-    .fp-ctrack { height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
-    .fp-cfill { height: 100%; border-radius: 4px; }
-    .fp-note { font-size: 11px; color: var(--muted); line-height: 1.35; margin: 4px 0 8px; }
+    .fp-ctrack { height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
+    .fp-cfill { height: 100%; border-radius: 99px; transition: width 0.2s ease-out; }
+    .fp-note { font-size: 11px; color: var(--muted); line-height: 1.38; margin: 4px 0 8px; }
 
-    .modal-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.55); display: flex; align-items: flex-end; justify-content: center; }
-    .sheet { width: 100%; max-width: 520px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px 16px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
-    .sheet-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; }
+    .modal-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.58); backdrop-filter: blur(4px); display: flex; align-items: flex-end; justify-content: center; }
+    .sheet {
+      width: 100%; max-width: 520px;
+      background: var(--surface-grad);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--specular), 0 -10px 36px rgba(0, 0, 0, 0.45);
+      border-radius: 18px 18px 0 0;
+      padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 12px;
+      animation: sheetUp 0.18s ease-out;
+    }
+    @keyframes sheetUp { from { transform: translateY(18px); opacity: 0.7; } to { transform: translateY(0); opacity: 1; } }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; color: var(--fg); }
     .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
     .field input[type="range"] { width: 100%; accent-color: var(--accent); }
     .check-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--fg); }
     .check-row input { width: 18px; height: 18px; accent-color: var(--accent); }
 
-    .alert-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); margin-bottom: 6px; cursor: pointer; }
+    .alert-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 9px 11px; border-radius: 9px;
+      background: var(--surface-2-grad);
+      border: 1px solid var(--border-soft);
+      box-shadow: var(--specular-soft);
+      margin-bottom: 6px; cursor: pointer;
+    }
     .alert-item.wall { border-left: 3px solid var(--warn); }
-    .alert-item:active { border-color: var(--accent); }
+    .alert-item:active { border-color: var(--accent-border); }
+    #tab-footprint { display: flex; flex-direction: column; gap: 10px; }
   </style>
 </head>
 <body>
@@ -735,25 +921,76 @@
     return '—';
   }
 
+  function recomputeAlign(entry) {
+    let bull = 0, bear = 0, fresh = 0, walls = 0;
+    for (const tf of TIMEFRAMES) {
+      const res = entry.dmi[tf.key];
+      const ab = entry.abs[tf.key];
+      if (!res) continue;
+      if (res.dir === 1) bull++;
+      else if (res.dir === -1) bear++;
+      if (res.bsf <= 2) fresh++;
+      if (ab?.isHot) walls++;
+    }
+    entry.align = { bull, bear, fresh, walls, score: Math.max(bull, bear), bias: bull > bear ? 'LONG' : bear > bull ? 'SHORT' : 'MIXED' };
+  }
+
   function recomputeEntry(sym) {
     const entry = store.get(sym);
     if (!entry) return;
     entry.bars['8h'] = resampleOHLCV(entry.bars['4h'] || [], 8, 160);
     entry.bars['3d'] = resampleOHLCV(entry.bars['1d'] || [], 72, 140);
     entry.abs = {};
-    let bull = 0, bear = 0, fresh = 0, walls = 0;
     for (const tf of TIMEFRAMES) {
       const bars = entry.bars[tf.key] || [];
       const res = calcDMI(bars);
       const ab = calcAbsorption(bars, res.spread);
       entry.dmi[tf.key] = res;
       entry.abs[tf.key] = ab;
-      if (res.dir === 1) bull++;
-      else if (res.dir === -1) bear++;
-      if (res.bsf <= 2) fresh++;
-      if (ab.isHot) walls++;
     }
-    entry.align = { bull, bear, fresh, walls, score: Math.max(bull, bear), bias: bull > bear ? 'LONG' : bear > bull ? 'SHORT' : 'MIXED' };
+    recomputeAlign(entry);
+  }
+
+  // Incremental recompute for live WS ticks: only recompute touched TF (+ derived 8h/3d)
+  function recomputeTF(sym, tfKey) {
+    const entry = store.get(sym);
+    if (!entry) return;
+    if (!entry.abs) entry.abs = {};
+    const touched = [tfKey];
+    if (tfKey === '4h') { entry.bars['8h'] = resampleOHLCV(entry.bars['4h'] || [], 8, 160); touched.push('8h'); }
+    else if (tfKey === '1d') { entry.bars['3d'] = resampleOHLCV(entry.bars['1d'] || [], 72, 140); touched.push('3d'); }
+    for (const k of touched) {
+      const bars = entry.bars[k] || [];
+      const res = calcDMI(bars);
+      entry.dmi[k] = res;
+      entry.abs[k] = calcAbsorption(bars, res.spread);
+    }
+    recomputeAlign(entry);
+  }
+
+  let renderRaf = 0, renderTimer = 0, alertsTimer = 0, dirtyAll = false;
+  function scheduleRender(immediate = false) {
+    if (document.hidden) { dirtyAll = true; return; }
+    if (immediate) {
+      if (renderTimer) { clearTimeout(renderTimer); renderTimer = 0; }
+      if (renderRaf) return;
+      renderRaf = requestAnimationFrame(() => { renderRaf = 0; dirtyAll = false; renderAll(); });
+      return;
+    }
+    if (renderTimer) return;
+    renderTimer = setTimeout(() => {
+      renderTimer = 0;
+      if (renderRaf || document.hidden) { dirtyAll = document.hidden; return; }
+      renderRaf = requestAnimationFrame(() => { renderRaf = 0; dirtyAll = false; renderAll(); });
+    }, 220);
+  }
+  function scheduleAlertsRebuild() {
+    if (alertsTimer) return;
+    alertsTimer = setTimeout(() => {
+      alertsTimer = 0;
+      rebuildAlerts();
+      if (state.tab === 'alerts' && !document.hidden) scheduleRender(true);
+    }, 1200);
   }
 
   function rebuildAlerts() {
@@ -935,7 +1172,8 @@
         renderStatus();
       });
       ws.addEventListener('message', ev => {
-        const msg = JSON.parse(ev.data);
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch { return; }
         if (!msg.topic || !Array.isArray(msg.data)) return;
         if (msg.topic.startsWith('allLiquidation.')) {
           const sym = msg.topic.slice('allLiquidation.'.length);
@@ -946,6 +1184,7 @@
           }
           const cut = Date.now() - 3600000;
           f.liqs = f.liqs.filter(x => x.t >= cut).slice(0, 40);
+          if (state.tab === 'footprint' && sym === state.symbol) scheduleRender();
           return;
         }
         if (msg.topic.startsWith('publicTrade.')) {
@@ -953,6 +1192,7 @@
           const f = ensureFP(sym);
           const th = sym.startsWith('BTC') ? 200000 : sym.startsWith('ETH') ? 120000 : 60000;
           const now = Date.now();
+          let notable = false;
           for (const tr of msg.data) {
             const p = Number(tr.p || 0), v = Number(tr.v || 0), u = p * v;
             if (p <= 0 || v <= 0) continue;
@@ -962,11 +1202,13 @@
             const pv = f.pVol.get(p);
             if (!pv || now - pv.ts > 30000) f.pVol.set(p, { u, ts: now }); else { pv.u += u; pv.ts = now; }
             if (tr.BT || tr.RPI || u >= th) {
+              notable = true;
               f.prints.unshift({ t: Number(tr.T || now), side: tr.S, p, usd: u, kind: tr.BT ? 'BLOCK' : tr.RPI ? 'RPI' : 'LARGE' });
             }
           }
           if (f.prints.length > 20) f.prints.length = 20;
           if (f.pVol.size > 300) { for (const [k, v] of f.pVol.entries()) if (now - v.ts > 30000) f.pVol.delete(k); }
+          if (notable && state.tab === 'footprint' && sym === state.symbol) scheduleRender();
           return;
         }
         if (!msg.topic.startsWith('kline.')) return;
@@ -975,16 +1217,30 @@
         const entry = store.get(sym);
         if (!tfKey || !entry) return;
         const arr = entry.bars[tfKey];
+        let barRolled = false;
         for (const k of msg.data) {
           const bar = { t: Number(k.start), o: Number(k.open), h: Number(k.high), l: Number(k.low), c: Number(k.close), v: Number(k.volume), confirm: !!k.confirm };
           const last = arr[arr.length - 1];
-          if (last && last.t === bar.t) arr[arr.length - 1] = bar;
-          else if (!last || bar.t > last.t) { if (last) last.confirm = true; arr.push(bar); if (arr.length > 400) arr.shift(); }
+          if (last && last.t === bar.t) {
+            if (bar.confirm && !last.confirm) barRolled = true;
+            arr[arr.length - 1] = bar;
+          } else if (!last || bar.t > last.t) {
+            barRolled = true;
+            if (last) last.confirm = true;
+            arr.push(bar);
+            if (arr.length > 400) arr.shift();
+          }
           if (entry.ticker && tfKey === '1h') entry.ticker.last = bar.c;
         }
-        recomputeEntry(sym);
-        rebuildAlerts();
-        renderAll();
+        const prevFlip = entry.dmi[tfKey]?.lastFlipDir;
+        const prevBsf = entry.dmi[tfKey]?.bsf;
+        recomputeTF(sym, tfKey);
+        if (barRolled || entry.dmi[tfKey]?.lastFlipDir !== prevFlip || entry.dmi[tfKey]?.bsf !== prevBsf) {
+          scheduleAlertsRebuild();
+        }
+        if (sym === state.symbol || state.tab === 'scanner' || state.tab === 'alerts') {
+          scheduleRender();
+        }
       });
       ws.addEventListener('close', () => {
         state.wsConnected = false;
@@ -1083,25 +1339,107 @@
     }, 2500);
   }
 
-  // ── Canvas Rendering ──
-  function colors() {
-    const cs = getComputedStyle(document.documentElement);
-    const p = k => cs.getPropertyValue(k).trim();
-    return { bg: p('--surface'), border: p('--border'), fg: p('--fg'), muted: p('--muted'), accent: p('--accent'), bull: p('--bull'), bear: p('--bear'), warn: p('--warn') };
-  }
-  function prep(idOrEl) {
-    const cv = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
-    const r = cv.getBoundingClientRect();
-    const w = Math.max(100, Math.floor(r.width)), h = Math.max(60, Math.floor(r.height));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
-    const ctx = cv.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    return { ctx, w, h };
+  // ── Canvas Rendering (cached silver palette + cached metrics for 60/120fps touch) ──
+  let paletteCache = null;
+  let lastPairSig = '', lastStackSig = '', lastScanSig = '', lastAlertsSig = '';
+  let chartRaf = 0, resizeRaf = 0;
+  const cvMetrics = new WeakMap();
+
+  const parseHex = (hex, fb) => {
+    const m = String(hex || '').trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (!m) return fb;
+    const h = m[1].length === 3 ? m[1].split('').map(ch => ch + ch).join('') : m[1];
+    return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+  };
+  const rgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+
+  function safeUrl(u) {
+    try {
+      const p = new URL(String(u || ''), location.href);
+      return p.protocol === 'https:' || p.protocol === 'http:' ? p.href : '#';
+    } catch { return '#'; }
   }
 
-  function drawCharts(entry) {
+  function syncThemeMeta(theme) {
+    const meta = document.getElementById('metaThemeColor');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#dfe5ec' : '#0b0e13');
+  }
+
+  function invalidatePalette() { paletteCache = null; }
+  function colors() {
+    if (paletteCache) return paletteCache;
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const cs = getComputedStyle(document.documentElement);
+    const p = (k, fb) => cs.getPropertyValue(k).trim() || fb;
+    const bg = p('--surface', isLight ? '#f4f6f9' : '#13171f');
+    const fg = p('--fg', isLight ? '#11161f' : '#f1f5f9');
+    const muted = p('--muted', isLight ? '#566375' : '#93a0b2');
+    const accent = p('--accent', isLight ? '#2c3542' : '#dbe2ec');
+    const bull = p('--bull', isLight ? '#0f8f58' : '#2ad38d');
+    const bear = p('--bear', isLight ? '#cb2c44' : '#f0566b');
+    const warn = p('--warn', isLight ? '#b36b09' : '#ebb352');
+    const bRgb = parseHex(bull, isLight ? [15,143,88] : [42,211,141]);
+    const rRgb = parseHex(bear, isLight ? [203,44,68] : [240,86,107]);
+    const aRgb = parseHex(accent, isLight ? [44,53,66] : [219,226,236]);
+    paletteCache = {
+      bg, fg, muted, accent, bull, bear, warn,
+      grid: isLight ? 'rgba(71,85,105,0.16)' : 'rgba(203,214,229,0.10)',
+      zero: isLight ? 'rgba(44,53,66,0.58)' : 'rgba(219,226,236,0.46)',
+      cross: rgba(aRgb, isLight ? 0.55 : 0.45),
+      accentLine: rgba(aRgb, 0.88),
+      bullVol: rgba(bRgb, 0.28),
+      bearVol: rgba(rRgb, 0.28),
+      bullHist: rgba(bRgb, 0.34),
+      bearHist: rgba(rRgb, 0.34),
+      bullFillTop: rgba(bRgb, 0.22),
+      bullFillZero: rgba(bRgb, 0.02),
+      bearFillBot: rgba(rRgb, 0.22),
+      bearFillZero: rgba(rRgb, 0.02),
+      bullFill: rgba(bRgb, 0.14),
+      bearFill: rgba(rRgb, 0.14),
+      bullDash: rgba(bRgb, 0.65),
+      bearDash: rgba(rRgb, 0.65),
+      pillBg: isLight ? 'rgba(255,255,255,0.94)' : 'rgba(20,25,34,0.94)',
+      warnVol: 'rgba(235, 179, 82, 0.82)'
+    };
+    return paletteCache;
+  }
+
+  function measureCv(cv) {
+    const r = cv.getBoundingClientRect();
+    const w = Math.max(100, Math.floor(r.width));
+    const h = Math.max(60, Math.floor(r.height));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    const m = { w, h, dpr, left: r.left };
+    cvMetrics.set(cv, m);
+    return m;
+  }
+  function prep(idOrEl, forceMeasure = false) {
+    const cv = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
+    let m = cvMetrics.get(cv);
+    if (!m || forceMeasure || !cv.width || !cv.height) m = measureCv(cv);
+    const ctx = cv.getContext('2d', { alpha: true });
+    ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
+    ctx.clearRect(0, 0, m.w, m.h);
+    return { ctx, w: m.w, h: m.h };
+  }
+  function clearMetrics() {
+    for (const id of ['priceCv', 'dmiCv']) {
+      const el = document.getElementById(id);
+      if (el) cvMetrics.delete(el);
+    }
+  }
+  function scheduleChartDraw() {
+    if (chartRaf || document.hidden || state.tab !== 'chart') return;
+    chartRaf = requestAnimationFrame(() => {
+      chartRaf = 0;
+      const e = store.get(state.symbol);
+      if (e) drawCharts(e, false);
+    });
+  }
+
+  function drawCharts(entry, forceMeasure = false) {
     if (!entry) return;
     const bars = entry.bars[state.tf] || [];
     const d = entry.dmi[state.tf];
@@ -1112,39 +1450,53 @@
     const padL = 6, padR = 64, padT = 10, padB = 18;
 
     // Price + Volume + ◆ Absorption canvas
-    const pc = prep('priceCv');
+    const pc = prep('priceCv', forceMeasure);
     const pw = pc.w - padL - padR;
     const volH = state.showWalls ? 42 : 0;
     const ph = pc.h - padT - padB - volH;
     let lo = Infinity, hi = -Infinity, maxV = 1;
     for (let i = start; i < total; i++) {
-      lo = Math.min(lo, bars[i].l); hi = Math.max(hi, bars[i].h);
-      if (bars[i].v > maxV) maxV = bars[i].v;
+      const bi = bars[i];
+      if (bi.l < lo) lo = bi.l;
+      if (bi.h > hi) hi = bi.h;
+      if (bi.v > maxV) maxV = bi.v;
     }
     const mg = (hi - lo) * 0.08 || 1; lo -= mg; hi += mg;
+    const span = hi - lo;
     const xP = i => padL + ((i - start + 0.5) / count) * pw;
-    const yP = v => padT + ((hi - v) / (hi - lo)) * ph;
+    const yP = v => padT + ((hi - v) / span) * ph;
 
     pc.ctx.font = '11px ui-monospace, monospace';
     pc.ctx.textAlign = 'left'; pc.ctx.textBaseline = 'middle';
+    pc.ctx.strokeStyle = c.grid; pc.ctx.lineWidth = 1;
+    pc.ctx.beginPath();
     for (let s = 0; s <= 3; s++) {
-      const val = lo + ((hi - lo) * s) / 3, y = yP(val);
-      pc.ctx.strokeStyle = c.border; pc.ctx.lineWidth = 0.8;
-      pc.ctx.beginPath(); pc.ctx.moveTo(padL, y); pc.ctx.lineTo(pc.w - padR, y); pc.ctx.stroke();
-      pc.ctx.fillStyle = c.muted; pc.ctx.fillText(fmtP(val), pc.w - padR + 5, y);
+      const y = Math.round(yP(lo + (span * s) / 3)) + 0.5;
+      pc.ctx.moveTo(padL, y); pc.ctx.lineTo(pc.w - padR, y);
+    }
+    pc.ctx.stroke();
+    pc.ctx.fillStyle = c.muted;
+    for (let s = 0; s <= 3; s++) {
+      const val = lo + (span * s) / 3;
+      pc.ctx.fillText(fmtP(val), pc.w - padR + 5, yP(val));
     }
 
+    const lastBar = bars[total - 1];
+    const lastY = Math.round(yP(lastBar.c)) + 0.5;
+    pc.ctx.save();
+    pc.ctx.setLineDash([3, 3]);
+    pc.ctx.strokeStyle = lastBar.c >= lastBar.o ? c.bullDash : c.bearDash;
+    pc.ctx.beginPath(); pc.ctx.moveTo(padL, lastY); pc.ctx.lineTo(pc.w - padR, lastY); pc.ctx.stroke();
+    pc.ctx.restore();
+
     const bw = Math.max(2, Math.min(9, (pw / count) * 0.62));
-    // Volume bars at bottom
     if (state.showWalls) {
       const vBase = pc.h - padB;
       for (let i = start; i < total; i++) {
         const b = bars[i], x = xP(i);
         const vh = Math.max(1.5, (b.v / maxV) * (volH - 4));
         const isWall = ab?.kind[i] && ab.kind[i] !== 'EXPANSION';
-        pc.ctx.fillStyle = isWall
-          ? 'rgba(245, 166, 35, 0.78)'
-          : (b.c >= b.o ? 'rgba(34, 197, 126, 0.28)' : 'rgba(239, 75, 94, 0.28)');
+        pc.ctx.fillStyle = isWall ? c.warnVol : (b.c >= b.o ? c.bullVol : c.bearVol);
         pc.ctx.fillRect(x - bw/2, vBase - vh, bw, vh);
       }
     }
@@ -1157,7 +1509,6 @@
       const yt = yP(Math.max(b.o, b.c)), yb = yP(Math.min(b.o, b.c));
       pc.ctx.fillRect(x - bw/2, yt, bw, Math.max(1.5, yb - yt));
 
-      // ◆ Hidden wall / absorption marker
       if (state.showWalls && ab?.kind[i] && ab.kind[i] !== 'EXPANSION') {
         const my = Math.max(padT + 5, yP(b.h) - 10);
         pc.ctx.fillStyle = c.warn;
@@ -1176,8 +1527,20 @@
       }
     }
 
+    // Last price pill on silver axis
+    const pillY = Math.max(padT + 8, Math.min(padT + ph - 8, lastY));
+    pc.ctx.fillStyle = c.pillBg;
+    pc.ctx.strokeStyle = lastBar.c >= lastBar.o ? c.bullDash : c.bearDash;
+    pc.ctx.lineWidth = 1;
+    pc.ctx.beginPath();
+    if (pc.ctx.roundRect) pc.ctx.roundRect(pc.w - padR + 2, pillY - 8, padR - 4, 16, 4);
+    else pc.ctx.rect(pc.w - padR + 2, pillY - 8, padR - 4, 16);
+    pc.ctx.fill(); pc.ctx.stroke();
+    pc.ctx.fillStyle = lastBar.c >= lastBar.o ? c.bull : c.bear;
+    pc.ctx.fillText(fmtP(lastBar.c), pc.w - padR + 5, pillY + 0.5);
+
     // DMI Mirror / Overlay canvas
-    const dc = prep('dmiCv');
+    const dc = prep('dmiCv', forceMeasure);
     const dw = dc.w - padL - padR, dh = dc.h - padT - padB;
     const isM = state.chartMode === 'mirror';
     let maxDI = 45;
@@ -1193,8 +1556,8 @@
     dc.ctx.textAlign = 'left'; dc.ctx.textBaseline = 'middle';
     const lvs = isM ? [-maxDI, 0, maxDI] : [0, maxDI/2, maxDI];
     for (const lv of lvs) {
-      const y = yD(lv);
-      dc.ctx.strokeStyle = lv === 0 ? c.muted : c.border; dc.ctx.lineWidth = lv === 0 ? 1.2 : 0.8;
+      const y = Math.round(yD(lv)) + 0.5;
+      dc.ctx.strokeStyle = lv === 0 ? c.zero : c.grid; dc.ctx.lineWidth = lv === 0 ? 1.2 : 1;
       dc.ctx.beginPath(); dc.ctx.moveTo(padL, y); dc.ctx.lineTo(dc.w - padR, y); dc.ctx.stroke();
       dc.ctx.fillStyle = lv === 0 ? c.fg : c.muted;
       dc.ctx.fillText(isM && lv > 0 ? `+${lv}` : String(lv), dc.w - padR + 5, y);
@@ -1202,10 +1565,29 @@
 
     const zY = yD(0);
     if (isM) {
+      const fillSide = (arr, sign, gTop, gBot) => {
+        dc.ctx.beginPath();
+        let ok = false, lastX = padL;
+        for (let i = start; i < total; i++) {
+          if (arr[i] == null) continue;
+          const x = xD(i), y = yD(sign * arr[i]);
+          if (!ok) { dc.ctx.moveTo(x, zY); dc.ctx.lineTo(x, y); ok = true; } else dc.ctx.lineTo(x, y);
+          lastX = x;
+        }
+        if (ok) {
+          dc.ctx.lineTo(lastX, zY); dc.ctx.closePath();
+          const grad = dc.ctx.createLinearGradient(0, sign > 0 ? padT : zY, 0, sign > 0 ? zY : dc.h - padB);
+          grad.addColorStop(0, gTop); grad.addColorStop(1, gBot);
+          dc.ctx.fillStyle = grad; dc.ctx.fill();
+        }
+      };
+      fillSide(d.plusDI, 1, c.bullFillTop, c.bullFillZero);
+      fillSide(d.minusDI, -1, c.bearFillZero, c.bearFillBot);
+
       const spW = Math.max(1.5, (dw / count) * 0.45);
       for (let i = start; i < total; i++) {
         const sp = d.spread[i]; if (sp == null) continue;
-        dc.ctx.fillStyle = sp >= 0 ? 'rgba(34,197,126,0.32)' : 'rgba(239,75,94,0.32)';
+        dc.ctx.fillStyle = sp >= 0 ? c.bullHist : c.bearHist;
         const y = yD(sp);
         dc.ctx.fillRect(xD(i) - spW/2, Math.min(y, zY), spW, Math.abs(y - zY));
       }
@@ -1217,23 +1599,25 @@
         const x = xD(i), y = yD(sign * arr[i]);
         if (!ok) { dc.ctx.moveTo(x, y); ok = true; } else dc.ctx.lineTo(x, y);
       }
-      dc.ctx.strokeStyle = col; dc.ctx.lineWidth = lw; dc.ctx.stroke();
+      dc.ctx.strokeStyle = col; dc.ctx.lineWidth = lw; dc.ctx.lineJoin = 'round'; dc.ctx.stroke();
     };
     line(d.plusDI, 1, c.bull, 2);
     line(d.minusDI, isM ? -1 : 1, c.bear, 2);
-    if (isM) line(d.spread, 1, c.accent, 1.4);
+    if (isM) line(d.spread, 1, c.accentLine, 1.45);
 
     for (let i = start; i < total; i++) {
       if (!d.flip[i]) continue;
       dc.ctx.fillStyle = d.flip[i] === 1 ? c.bull : c.bear;
       dc.ctx.beginPath(); dc.ctx.arc(xD(i), isM ? zY : yD((d.plusDI[i]+d.minusDI[i])/2), 4, 0, Math.PI*2); dc.ctx.fill();
+      dc.ctx.strokeStyle = c.bg; dc.ctx.lineWidth = 1.4; dc.ctx.stroke();
     }
 
     const rIdx = state.hoverIdx >= start && state.hoverIdx < total ? state.hoverIdx : total - 1;
     if (state.hoverIdx >= start && state.hoverIdx < total) {
+      const hx = Math.round(xP(rIdx)) + 0.5;
       [pc, dc].forEach(obj => {
-        obj.ctx.save(); obj.ctx.setLineDash([3,3]); obj.ctx.strokeStyle = c.muted;
-        obj.ctx.beginPath(); obj.ctx.moveTo(xP(rIdx), padT); obj.ctx.lineTo(xP(rIdx), obj.h - padB); obj.ctx.stroke();
+        obj.ctx.save(); obj.ctx.setLineDash([3,3]); obj.ctx.strokeStyle = c.cross;
+        obj.ctx.beginPath(); obj.ctx.moveTo(hx, padT); obj.ctx.lineTo(hx, obj.h - padB); obj.ctx.stroke();
         obj.ctx.restore();
       });
     }
@@ -1246,27 +1630,34 @@
       `${rvr != null ? `<span class="${rvr>=state.volMult?'warn':'muted'}">V ${rvr.toFixed(1)}×</span>` : ''}`;
   }
 
-  function drawMini(cv, d) {
-    const { ctx, w, h } = prep(cv);
-    const c = colors();
+  function drawMini(cv, d, c, forceMeasure = false) {
+    const { ctx, w, h } = prep(cv, forceMeasure);
     const n = d.plusDI.length, count = Math.min(44, n), start = n - count;
     let maxDI = 40;
     for (let i = start; i < n; i++) maxDI = Math.max(maxDI, d.plusDI[i]||0, d.minusDI[i]||0);
     const x = i => 4 + ((i - start) / Math.max(1, count - 1)) * (w - 8);
     const y = v => 6 + ((maxDI - v) / (maxDI * 2)) * (h - 12);
     const z = y(0);
-    ctx.strokeStyle = c.border; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(4, z); ctx.lineTo(w - 4, z); ctx.stroke();
-    const ln = (arr, sign, col) => {
-      ctx.beginPath(); let ok = false;
+    ctx.strokeStyle = c.zero; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(4, Math.round(z) + 0.5); ctx.lineTo(w - 4, Math.round(z) + 0.5); ctx.stroke();
+    const ln = (arr, sign, col, fill) => {
+      ctx.beginPath(); let ok = false, lx = 4;
+      for (let i = start; i < n; i++) {
+        if (arr[i] == null) continue;
+        const xi = x(i), yi = y(sign * arr[i]);
+        if (!ok) { ctx.moveTo(xi, z); ctx.lineTo(xi, yi); ok = true; } else ctx.lineTo(xi, yi);
+        lx = xi;
+      }
+      if (ok) { ctx.lineTo(lx, z); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+      ctx.beginPath(); ok = false;
       for (let i = start; i < n; i++) {
         if (arr[i] == null) continue;
         if (!ok) { ctx.moveTo(x(i), y(sign * arr[i])); ok = true; } else ctx.lineTo(x(i), y(sign * arr[i]));
       }
-      ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.65; ctx.lineJoin = 'round'; ctx.stroke();
     };
-    ln(d.plusDI, 1, c.bull);
-    ln(d.minusDI, -1, c.bear);
+    ln(d.plusDI, 1, c.bull, c.bullFill);
+    ln(d.minusDI, -1, c.bear, c.bearFill);
     for (let i = start; i < n; i++) {
       if (!d.flip[i]) continue;
       ctx.fillStyle = d.flip[i] === 1 ? c.bull : c.bear;
@@ -1274,7 +1665,7 @@
     }
   }
 
-  // ── UI Renderers ──
+  // ── UI Renderers (in-place DOM patching to eliminate mobile flicker & lag) ──
   function renderStatus() {
     const dot = document.getElementById('stDot'), txt = document.getElementById('stText');
     if (state.mode === 'live') { dot.className = 'dot live'; txt.textContent = state.wsConnected ? 'BYBIT LIVE' : 'REST LIVE'; }
@@ -1283,22 +1674,29 @@
     else { dot.className = 'dot'; txt.textContent = 'LOADING'; }
   }
 
-  function renderAll() {
+  function renderAll(forceMeasure = false) {
     renderStatus();
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
     ['chart','stack','scanner','footprint','alerts'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', state.tab !== t));
     document.getElementById('mtfCard').classList.toggle('hidden', state.tab === 'scanner' || state.tab === 'alerts' || state.tab === 'footprint');
 
+    // Pair strip (in-place patching preserves horizontal scroll & prevents tap drops)
     const pr = document.getElementById('pairRow');
-    pr.innerHTML = state.symbols.map(sym => {
+    const pSig = state.symbols.join(',');
+    if (pSig !== lastPairSig) {
+      lastPairSig = pSig;
+      pr.innerHTML = state.symbols.map(sym =>
+        `<button type="button" class="pair-pill" data-sym="${esc(sym)}"><span class="pdot"></span><span>${esc(sym.replace('USDT',''))}</span><span class="warn" data-w></span><span class="muted mono" data-sc></span></button>`
+      ).join('');
+    }
+    state.symbols.forEach((sym, i) => {
+      const btn = pr.children[i]; if (!btn) return;
       const e = store.get(sym);
       const cls = e?.align?.bias === 'LONG' ? 'bull' : e?.align?.bias === 'SHORT' ? 'bear' : '';
-      return `<button type="button" class="pair-pill ${sym===state.symbol?'active':''}" data-sym="${sym}"><span class="pdot ${cls}"></span>${sym.replace('USDT','')}${e?.align?.walls>0?' <span class="warn">◆</span>':''}<span class="muted mono">${e?.align?.score ?? '—'}/9</span></button>`;
-    }).join('');
-    pr.querySelectorAll('[data-sym]').forEach(b => b.onclick = () => {
-      state.symbol = b.dataset.sym; state.hoverIdx = -1;
-      if (state.tab === 'footprint' && state.mode === 'live') refreshFootprint(state.symbol).then(renderAll);
-      renderAll();
+      btn.classList.toggle('active', sym === state.symbol);
+      btn.querySelector('.pdot').className = cls ? `pdot ${cls}` : 'pdot';
+      btn.querySelector('[data-w]').textContent = e?.align?.walls > 0 ? '◆' : '';
+      btn.querySelector('[data-sc]').textContent = `${e?.align?.score ?? '—'}/9`;
     });
 
     const entry = store.get(state.symbol);
@@ -1322,22 +1720,40 @@
       ab.textContent = al.bias === 'LONG' ? `${al.bull}/9 LONG` : al.bias === 'SHORT' ? `${al.bear}/9 SHORT` : 'MIXED';
       ab.className = `align-badge ${al.bias==='LONG'?'bull':al.bias==='SHORT'?'bear':''}`;
       document.getElementById('ratioLbl').textContent = `${al.bull}L/${al.bear}S${al.walls?` · ${al.walls}◆`:''}`;
-      document.getElementById('gauge').innerHTML = TIMEFRAMES.map(tf => {
-        const d = entry.dmi[tf.key];
-        return `<div class="gseg ${d?.dir===1?'bull':d?.dir===-1?'bear':''}"></div>`;
-      }).join('');
 
-      document.getElementById('tfGrid').innerHTML = TIMEFRAMES.map(tf => {
-        const d = entry.dmi[tf.key], abTf = entry.abs[tf.key]; if (!d) return '';
+      const gauge = document.getElementById('gauge');
+      if (gauge.children.length !== TIMEFRAMES.length) {
+        gauge.innerHTML = TIMEFRAMES.map(() => '<div class="gseg"></div>').join('');
+      }
+      TIMEFRAMES.forEach((tf, i) => {
+        const d = entry.dmi[tf.key];
+        const cls = `gseg ${d?.dir===1?'bull':d?.dir===-1?'bear':''}`;
+        if (gauge.children[i].className !== cls) gauge.children[i].className = cls;
+      });
+
+      const tg = document.getElementById('tfGrid');
+      if (tg.children.length !== TIMEFRAMES.length) {
+        tg.innerHTML = TIMEFRAMES.map(tf => `
+          <button type="button" class="tf-btn" data-tf="${tf.key}">
+            <div class="tf-line"><strong>${tf.key}${tf.source==='derived'?'*':''}</strong><span data-d></span></div>
+            <div class="tf-bar"><div class="h r"><div class="f bear" data-fb style="width:0%"></div></div><div class="c"></div><div class="h"><div class="f bull" data-fl style="width:0%"></div></div></div>
+            <div class="tf-line muted" style="margin-top:3px;"><span data-pm></span><span data-vr></span></div>
+          </button>`).join('');
+      }
+      TIMEFRAMES.forEach((tf, i) => {
+        const d = entry.dmi[tf.key], abTf = entry.abs[tf.key], btn = tg.children[i];
+        if (!d || !btn) return;
         const pct = Math.min(100, (Math.abs(d.sp)/40)*100);
-        return `
-          <button type="button" class="tf-btn ${tf.key===state.tf?'active':''} ${abTf?.isHot?'wall':''}" data-tf="${tf.key}">
-            <div class="tf-line"><strong>${tf.key}${tf.source==='derived'?'*':''}</strong><span class="${d.dir===1?'bull':d.dir===-1?'bear':'muted'}">${abTf?.isHot?'<span class="warn">◆</span>':''}${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}${d.isSync?'⇄':''}</span></div>
-            <div class="tf-bar"><div class="h r">${d.dir===-1?`<div class="f bear" style="width:${pct}%"></div>`:''}</div><div class="c"></div><div class="h">${d.dir===1?`<div class="f bull" style="width:${pct}%"></div>`:''}</div></div>
-            <div class="tf-line muted" style="margin-top:3px;"><span>${d.p.toFixed(0)}/${d.m.toFixed(0)}</span><span>${(abTf?.lastVR??1).toFixed(1)}×</span></div>
-          </button>`;
-      }).join('');
-      document.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { state.tf = b.dataset.tf; state.hoverIdx = -1; renderAll(); });
+        btn.classList.toggle('active', tf.key === state.tf);
+        btn.classList.toggle('wall', Boolean(abTf?.isHot));
+        const dEl = btn.querySelector('[data-d]');
+        dEl.className = d.dir===1?'bull':d.dir===-1?'bear':'muted';
+        dEl.innerHTML = `${abTf?.isHot?'<span class="warn">◆</span>':''}${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}${d.isSync?'⇄':''}`;
+        btn.querySelector('[data-fb]').style.width = d.dir === -1 ? `${pct}%` : '0%';
+        btn.querySelector('[data-fl]').style.width = d.dir === 1 ? `${pct}%` : '0%';
+        btn.querySelector('[data-pm]').textContent = `${d.p.toFixed(0)}/${d.m.toFixed(0)}`;
+        btn.querySelector('[data-vr]').textContent = `${(abTf?.lastVR??1).toFixed(1)}×`;
+      });
     }
 
     if (entry && state.tab === 'chart') {
@@ -1360,14 +1776,12 @@
       }
       if (ab) {
         const v = oiVerdict(ab.recentKind, entry.oiHist?.chg4h);
-        const wc = document.getElementById('wallCard');
-        wc.classList.toggle('wall-hot', ab.isHot);
+        document.getElementById('wallCard').classList.toggle('wall-hot', ab.isHot);
         const wb = document.getElementById('wallBadge');
         wb.textContent = v.label;
         wb.className = `align-badge ${v.cls}`;
-        const fillPct = Math.min(100, (ab.recentER / 5) * 100);
         const ef = document.getElementById('erFill');
-        ef.style.width = `${fillPct}%`;
+        ef.style.width = `${Math.min(100, (ab.recentER / 5) * 100)}%`;
         ef.className = `er-fill ${ab.isHot?'hot':''}`;
         document.getElementById('stVolR').innerHTML = `<span class="${ab.lastVR>=state.volMult?'warn':''}">${ab.lastVR.toFixed(2)}×</span>`;
         document.getElementById('stRngR').textContent = `${ab.lastRR.toFixed(2)}×`;
@@ -1378,21 +1792,43 @@
         document.getElementById('stOI24').innerHTML = `<span class="${Number.isFinite(o24)?(o24>=0?'bull':'bear'):'muted'}">${fmtPct(o24)}</span>`;
         document.getElementById('wallNote').textContent = v.note;
       }
-      requestAnimationFrame(() => drawCharts(entry));
+      drawCharts(entry, forceMeasure);
     }
 
     if (entry && state.tab === 'stack') {
       const sg = document.getElementById('stackGrid');
-      sg.innerHTML = TIMEFRAMES.map(tf => {
-        const d = entry.dmi[tf.key], ab = entry.abs[tf.key]; if (!d) return '';
-        return `<div class="card ${ab?.isHot?'wall-hot':''}" data-stf="${tf.key}" style="cursor:pointer;">
-          <div class="tf-line"><strong style="font-size:13px;">${tf.key}${tf.source==='derived'?'*':''} ${ab?.isHot?'<span class="warn">◆</span>':''}</strong><span class="${d.dir===1?'bull':d.dir===-1?'bear':'muted'}"><strong>${d.bsf<=2?'★':''}${d.dir===1?'LONG':d.dir===-1?'SHORT':'FLAT'}</strong></span></div>
-          <div class="stack-cv"><canvas data-mcv="${tf.key}"></canvas></div>
-          <div class="tf-line mono"><span class="bull">+DI ${d.p.toFixed(1)}</span><span class="${ab?.isHot?'warn':'muted'}">V ${(ab?.lastVR??1).toFixed(1)}×</span><span class="bear">−DI ${d.m.toFixed(1)}</span></div>
-        </div>`;
-      }).join('');
-      sg.querySelectorAll('[data-mcv]').forEach(cv => drawMini(cv, entry.dmi[cv.dataset.mcv]));
-      sg.querySelectorAll('[data-stf]').forEach(el => el.onclick = () => { state.tf = el.dataset.stf; state.tab = 'chart'; renderAll(); });
+      if (sg.children.length !== TIMEFRAMES.length) {
+        lastStackSig = '';
+        sg.innerHTML = TIMEFRAMES.map(tf => `
+          <div class="card" data-stf="${tf.key}" style="cursor:pointer;">
+            <div class="tf-line"><strong style="font-size:13px;" data-h></strong><span data-d></span></div>
+            <div class="stack-cv"><canvas data-mcv="${tf.key}"></canvas></div>
+            <div class="tf-line mono"><span class="bull" data-p></span><span data-v></span><span class="bear" data-m></span></div>
+          </div>`).join('');
+      }
+      const c = colors();
+      const sSig = `${entry.symbol}|${forceMeasure?Date.now():''}|` + TIMEFRAMES.map(tf => {
+        const d = entry.dmi[tf.key], ab = entry.abs[tf.key];
+        return d ? `${d.p.toFixed(1)}:${d.m.toFixed(1)}:${ab?.isHot?1:0}:${d.bsf}` : '';
+      }).join(',');
+      if (sSig !== lastStackSig) {
+        lastStackSig = sSig;
+        TIMEFRAMES.forEach((tf, i) => {
+          const d = entry.dmi[tf.key], ab = entry.abs[tf.key], card = sg.children[i];
+          if (!d || !card) return;
+          card.classList.toggle('wall-hot', Boolean(ab?.isHot));
+          card.querySelector('[data-h]').innerHTML = `${tf.key}${tf.source==='derived'?'*':''} ${ab?.isHot?'<span class="warn">◆</span>':''}`;
+          const de = card.querySelector('[data-d]');
+          de.className = d.dir===1?'bull':d.dir===-1?'bear':'muted';
+          de.innerHTML = `<strong>${d.bsf<=2?'★':''}${d.dir===1?'LONG':d.dir===-1?'SHORT':'FLAT'}</strong>`;
+          card.querySelector('[data-p]').textContent = `+DI ${d.p.toFixed(1)}`;
+          const ve = card.querySelector('[data-v]');
+          ve.className = ab?.isHot ? 'warn' : 'muted';
+          ve.textContent = `V ${(ab?.lastVR??1).toFixed(1)}×`;
+          card.querySelector('[data-m]').textContent = `−DI ${d.m.toFixed(1)}`;
+          drawMini(card.querySelector('canvas'), d, c, forceMeasure);
+        });
+      }
     }
 
     if (state.tab === 'scanner') {
@@ -1403,14 +1839,14 @@
         return true;
       }).sort((a, b) => (b.align.walls - a.align.walls) || (b.align.score - a.align.score));
 
-      document.getElementById('scanBody').innerHTML = rows.length ? rows.map(e => {
+      const sHtml = rows.length ? rows.map(e => {
         const ab1 = e.abs[state.tf] || e.abs['1h'];
         const wt = shortWallTag(ab1?.recentKind);
         const wCls = ab1?.isHot ? 'hot' : (ab1?.recentKind === 'EXPANSION' ? 'brk' : '');
         const o4 = e.oiHist?.chg4h;
         return `
         <tr>
-          <td class="sticky">${e.symbol}</td>
+          <td class="sticky">${esc(e.symbol)}</td>
           <td class="num">$${fmtP(e.ticker?.last)}</td>
           <td class="num ${Number.isFinite(e.ticker?.fund)?(e.ticker.fund>=0?'bull':'bear'):'muted'}">${fmtFund(e.ticker?.fund)}</td>
           <td class="num ${Number.isFinite(o4)?(o4>=0?'bull':'bear'):'muted'}">${fmtPct(o4)}</td>
@@ -1418,12 +1854,15 @@
           <td class="ctr"><span class="wall-tag ${wCls}">${wt}</span></td>
           ${TIMEFRAMES.map(tf => {
             const d = e.dmi[tf.key], abt = e.abs[tf.key]; if (!d) return '<td class="ctr">—</td>';
-            return `<td class="ctr" style="padding:4px 2px;"><button class="cell-b ${d.dir===1?'bull':d.dir===-1?'bear':''} ${d.bsf<=2?'fresh':''}" data-os="${e.symbol}" data-ot="${tf.key}">${abt?.isHot?'◆':''}${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}</button></td>`;
+            return `<td class="ctr" style="padding:4px 2px;"><button class="cell-b ${d.dir===1?'bull':d.dir===-1?'bear':''} ${d.bsf<=2?'fresh':''}" data-os="${esc(e.symbol)}" data-ot="${tf.key}">${abt?.isHot?'◆':''}${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}</button></td>`;
           }).join('')}
           <td class="num ${e.align.bias==='LONG'?'bull':e.align.bias==='SHORT'?'bear':'muted'}"><strong>${e.align.score}/9</strong></td>
         </tr>`;
       }).join('') : `<tr><td colspan="16" class="ctr muted" style="padding:18px;">No pairs match this filter.</td></tr>`;
-      document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { state.symbol = b.dataset.os; state.tf = b.dataset.ot; state.tab = 'chart'; renderAll(); });
+      if (sHtml !== lastScanSig) {
+        lastScanSig = sHtml;
+        document.getElementById('scanBody').innerHTML = sHtml;
+      }
     }
 
     if (state.tab === 'footprint' && entry) {
@@ -1437,15 +1876,15 @@
       document.getElementById('fpCvd').textContent = fmtSignedUsd(f.buy1h - f.sell1h);
       document.getElementById('fpBtRpi').textContent = `${fmtUsd(f.block1h)} / ${fmtUsd(f.rpi1h)}`;
       document.getElementById('fpPrints').innerHTML = f.prints.length
-        ? f.prints.slice(0, 6).map(p => `<div class="fp-mini-row"><span class="fp-tag ${p.kind==='BLOCK'?'bear':p.kind==='RPI'?'warn':''}">${p.kind}</span><span class="${p.side==='Buy'?'bull':'bear'} mono">${p.side.toUpperCase()} ${fmtUsd(p.usd)}</span><span class="mono muted">$${fmtP(p.p)}</span></div>`).join('')
+        ? f.prints.slice(0, 6).map(p => `<div class="fp-mini-row"><span class="fp-tag ${p.kind==='BLOCK'?'bear':p.kind==='RPI'?'warn':''}">${esc(p.kind)}</span><span class="${p.side==='Buy'?'bull':'bear'} mono">${esc(p.side.toUpperCase())} ${fmtUsd(p.usd)}</span><span class="mono muted">$${fmtP(p.p)}</span></div>`).join('')
         : `<div class="muted" style="font-size:11px;">${state.mode==='live'?'Listening to publicTrade…':'Live mode only (switch from Demo to see real BT/RPI prints).'}</div>`;
 
       const imb = f.ob?.imb05;
       document.getElementById('fpImb').innerHTML = imb == null ? '—' : `<span class="${imb>=0?'bull':'bear'}">${imb>=0?'+':''}${(imb*100).toFixed(1)}%</span>`;
       document.getElementById('fpSpread').textContent = f.ob ? `${f.ob.spreadBps.toFixed(2)}bp` : '—';
       const wRows = [
-        ...f.obEvents.slice(0, 3).map(e => `<div class="fp-mini-row"><span class="fp-tag ${e.kind.startsWith('RELOAD')?'warn':'bear'}">${e.kind}</span><span class="mono">$${fmtP(e.p)}</span><span class="mono muted">${fmtUsd(e.u)}</span></div>`),
-        ...(f.ob?.walls || []).slice(0, 5).map(w => `<div class="fp-mini-row"><span class="fp-tag ${w.side==='BID'?'bull':'bear'}">${w.side} ${w.mult.toFixed(1)}×</span><span class="mono">$${fmtP(w.p)}</span><span class="mono">${fmtUsd(w.u)}</span></div>`)
+        ...f.obEvents.slice(0, 3).map(e => `<div class="fp-mini-row"><span class="fp-tag ${e.kind.startsWith('RELOAD')?'warn':'bear'}">${esc(e.kind)}</span><span class="mono">$${fmtP(e.p)}</span><span class="mono muted">${fmtUsd(e.u)}</span></div>`),
+        ...(f.ob?.walls || []).slice(0, 5).map(w => `<div class="fp-mini-row"><span class="fp-tag ${w.side==='BID'?'bull':'bear'}">${esc(w.side)} ${w.mult.toFixed(1)}×</span><span class="mono">$${fmtP(w.p)}</span><span class="mono">${fmtUsd(w.u)}</span></div>`)
       ];
       document.getElementById('fpWalls').innerHTML = wRows.length ? wRows.join('') : '<div class="muted" style="font-size:11px;">Tap Refresh in Live mode to poll L2 orderbook.</div>';
 
@@ -1472,7 +1911,7 @@
         ? clZones.map(z => `<div class="fp-cluster"><span class="mono ${z.side==='SHORT'?'bull':'bear'}">$${fmtP(z.p)}</span><span class="mono muted">${z.lev}×</span><div class="fp-ctrack"><div class="fp-cfill" style="width:${Math.max(10,Math.round(z.usd/maxU*100))}%;background:${z.side==='SHORT'?'var(--bull)':'var(--bear)'}"></div></div><span class="mono" style="text-align:right;">${fmtUsd(z.usd)}</span></div>`).join('')
         : '<div class="muted" style="font-size:11px;">Needs live OI &amp; 1h bars for estimate.</div>';
 
-      document.getElementById('fpLiqs').innerHTML = f.liqs.slice(0, 5).map(x => `<div class="fp-mini-row"><span class="fp-tag ${x.side==='LONG'?'bear':'bull'}">${x.side} LIQ</span><span class="mono">${fmtUsd(x.usd)}</span><span class="mono muted">$${fmtP(x.p)}</span></div>`).join('');
+      document.getElementById('fpLiqs').innerHTML = f.liqs.slice(0, 5).map(x => `<div class="fp-mini-row"><span class="fp-tag ${x.side==='LONG'?'bear':'bull'}">${esc(x.side)} LIQ</span><span class="mono">${fmtUsd(x.usd)}</span><span class="mono muted">$${fmtP(x.p)}</span></div>`).join('');
 
       const ab1 = entry.abs?.['1h'];
       const oi4 = entry.oiHist?.chg4h;
@@ -1485,7 +1924,7 @@
       score = Math.min(100, Math.round(score));
       document.getElementById('fpAnom').innerHTML = `<strong class="${score>=70?'bear':score>=45?'warn':''}">${score}/100</strong> · ${drivers.length ? drivers.join(' · ') : 'No unusual activity'}`;
       document.getElementById('fpNews').innerHTML = announcements.length
-        ? announcements.slice(0, 6).map(n => `<a class="fp-mini-row" href="${esc(n.url||'#')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:var(--fg);flex-direction:column;align-items:flex-start;"><span class="fp-tag ${esc(n.cls)}">${esc(n.tag)}</span><span>${esc(n.title)}</span></a>`).join('')
+        ? announcements.slice(0, 6).map(n => `<a class="fp-mini-row" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:var(--fg);flex-direction:column;align-items:flex-start;"><span class="fp-tag ${esc(n.cls)}">${esc(n.tag)}</span><span>${esc(n.title)}</span></a>`).join('')
         : `<div class="muted" style="font-size:11px;">${state.mode==='live'?'Tap Refresh to load official Bybit notices.':'Official Bybit notices load in Live mode.'}</div>`;
     }
 
@@ -1495,54 +1934,97 @@
       const tfSel = document.getElementById('alertTfSel');
       if (tfSel.options.length <= 1) TIMEFRAMES.forEach(tf => { const o = document.createElement('option'); o.value = tf.key; o.textContent = tf.key; tfSel.appendChild(o); });
       const box = document.getElementById('alertsList');
-
+      let aHtml = '';
       if (state.feedMode === 'flips') {
         const list = alerts.filter(a => state.alertTf === 'all' || a.tf === state.alertTf);
-        box.innerHTML = list.length ? list.slice(0, 40).map(a => `
-          <div class="alert-item" data-as="${a.symbol}" data-at="${a.tf}">
-            <div><strong class="mono ${a.dir==='LONG'?'bull':'bear'}">${a.dir==='LONG'?'▲ LONG':'▼ SHORT'}</strong> <strong class="mono">${a.symbol}</strong> <span class="muted mono">${a.tf}</span></div>
+        aHtml = list.length ? list.slice(0, 40).map(a => `
+          <div class="alert-item" data-as="${esc(a.symbol)}" data-at="${esc(a.tf)}">
+            <div><strong class="mono ${a.dir==='LONG'?'bull':'bear'}">${a.dir==='LONG'?'▲ LONG':'▼ SHORT'}</strong> <strong class="mono">${esc(a.symbol)}</strong> <span class="muted mono">${esc(a.tf)}</span></div>
             <div class="mono muted" style="font-size:11px;">Δ ${fmtS(a.spread)} · ${fmtT(a.t, a.tf)}</div>
           </div>`).join('') : '<div class="muted">No flips yet.</div>';
       } else {
         const list = wallEvents.filter(w => state.alertTf === 'all' || w.tf === state.alertTf);
-        box.innerHTML = list.length ? list.slice(0, 40).map(w => {
+        aHtml = list.length ? list.slice(0, 40).map(w => {
           const v = oiVerdict(w.kind, w.oi4h);
           return `
-          <div class="alert-item wall" data-as="${w.symbol}" data-at="${w.tf}">
-            <div><strong class="mono warn">◆ ${v.label}</strong> <strong class="mono">${w.symbol}</strong> <span class="muted mono">${w.tf}</span></div>
+          <div class="alert-item wall" data-as="${esc(w.symbol)}" data-at="${esc(w.tf)}">
+            <div><strong class="mono warn">◆ ${v.label}</strong> <strong class="mono">${esc(w.symbol)}</strong> <span class="muted mono">${esc(w.tf)}</span></div>
             <div class="mono muted" style="font-size:11px;">V ${w.vr.toFixed(1)}× · E/R ${w.er.toFixed(1)} · ${fmtT(w.t, w.tf)}</div>
           </div>`;
         }).join('') : '<div class="muted">No absorption or hidden-wall spikes detected under current threshold.</div>';
       }
-      document.querySelectorAll('[data-as]').forEach(el => el.onclick = () => { state.symbol = el.dataset.as; state.tf = el.dataset.at; state.tab = 'chart'; renderAll(); });
+      if (aHtml !== lastAlertsSig) { lastAlertsSig = aHtml; box.innerHTML = aHtml; }
     }
   }
 
-  // ── Events ──
-  document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => {
+  // ── Events (Delegated once for zero listener churn) ──
+  document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => {
+    if (state.tab === b.dataset.tab) return;
     state.tab = b.dataset.tab;
-    if (state.tab === 'footprint' && state.mode === 'live') refreshFootprint(state.symbol).then(renderAll);
-    renderAll();
-  });
-  document.getElementById('fpRefreshBtn').onclick = () => { if (state.mode === 'live') refreshFootprint(state.symbol).then(renderAll); };
-  document.querySelectorAll('[data-sfilt]').forEach(b => b.onclick = () => { state.scanFilter = b.dataset.sfilt; renderAll(); });
-  document.getElementById('modeMirror').onclick = () => { state.chartMode = 'mirror'; renderAll(); };
-  document.getElementById('modeOverlay').onclick = () => { state.chartMode = 'overlay'; renderAll(); };
-  document.getElementById('feedFlipsBtn').onclick = () => { state.feedMode = 'flips'; renderAll(); };
-  document.getElementById('feedWallsBtn').onclick = () => { state.feedMode = 'walls'; renderAll(); };
-  document.getElementById('retryLiveBtn').onclick = () => bootLive();
-  document.getElementById('startDemoBtn').onclick = () => startDemo();
-  document.getElementById('alertTfSel').onchange = e => { state.alertTf = e.target.value; renderAll(); };
+    clearMetrics();
+    lastStackSig = '';
+    if (state.tab === 'footprint' && state.mode === 'live') refreshFootprint(state.symbol).then(() => scheduleRender(true));
+    renderAll(true);
+  }));
 
-  document.getElementById('themeBtn').onclick = () => {
+  document.getElementById('pairRow').addEventListener('click', e => {
+    const b = e.target.closest('[data-sym]');
+    if (!b || b.dataset.sym === state.symbol) return;
+    state.symbol = b.dataset.sym; state.hoverIdx = -1; lastStackSig = '';
+    if (state.tab === 'footprint' && state.mode === 'live') refreshFootprint(state.symbol).then(() => scheduleRender(true));
+    renderAll(true);
+  });
+
+  document.getElementById('tfGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-tf]');
+    if (!b || b.dataset.tf === state.tf) return;
+    state.tf = b.dataset.tf; state.hoverIdx = -1;
+    renderAll(false);
+  });
+
+  document.getElementById('stackGrid').addEventListener('click', e => {
+    const el = e.target.closest('[data-stf]');
+    if (!el) return;
+    state.tf = el.dataset.stf; state.tab = 'chart'; state.hoverIdx = -1; clearMetrics();
+    renderAll(true);
+  });
+
+  document.getElementById('scanBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-os]');
+    if (!b) return;
+    state.symbol = b.dataset.os; state.tf = b.dataset.ot; state.tab = 'chart'; state.hoverIdx = -1; clearMetrics();
+    renderAll(true);
+  });
+
+  document.getElementById('alertsList').addEventListener('click', e => {
+    const el = e.target.closest('[data-as]');
+    if (!el) return;
+    state.symbol = el.dataset.as; state.tf = el.dataset.at; state.tab = 'chart'; state.hoverIdx = -1; clearMetrics();
+    renderAll(true);
+  });
+
+  document.getElementById('fpRefreshBtn').addEventListener('click', () => { if (state.mode === 'live') refreshFootprint(state.symbol).then(() => scheduleRender(true)); });
+  document.querySelectorAll('[data-sfilt]').forEach(b => b.addEventListener('click', () => { state.scanFilter = b.dataset.sfilt; renderAll(); }));
+  document.getElementById('modeMirror').addEventListener('click', () => { state.chartMode = 'mirror'; scheduleRender(true); });
+  document.getElementById('modeOverlay').addEventListener('click', () => { state.chartMode = 'overlay'; scheduleRender(true); });
+  document.getElementById('feedFlipsBtn').addEventListener('click', () => { state.feedMode = 'flips'; renderAll(); });
+  document.getElementById('feedWallsBtn').addEventListener('click', () => { state.feedMode = 'walls'; renderAll(); });
+  document.getElementById('retryLiveBtn').addEventListener('click', () => bootLive());
+  document.getElementById('startDemoBtn').addEventListener('click', () => startDemo());
+  document.getElementById('alertTfSel').addEventListener('change', e => { state.alertTf = e.target.value; renderAll(); });
+
+  document.getElementById('themeBtn').addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('dmi_theme', next);
-    renderAll();
-  };
+    syncThemeMeta(next);
+    invalidatePalette();
+    lastStackSig = '';
+    renderAll(true);
+  });
 
   const modal = document.getElementById('settingsModal');
-  document.getElementById('openSettingsBtn').onclick = () => {
+  document.getElementById('openSettingsBtn').addEventListener('click', () => {
     document.getElementById('lenInput').value = state.dmiLen;
     document.getElementById('lenVal').textContent = state.dmiLen;
     document.getElementById('volMultInput').value = state.volMult;
@@ -1552,11 +2034,11 @@
     document.getElementById('barsSel').value = String(state.barsCount);
     document.getElementById('showWallChk').checked = state.showWalls;
     modal.classList.remove('hidden');
-  };
-  document.getElementById('lenInput').oninput = e => { document.getElementById('lenVal').textContent = e.target.value; };
-  document.getElementById('volMultInput').oninput = e => { document.getElementById('volMultVal').textContent = `${Number(e.target.value).toFixed(2)}×`; };
-  document.getElementById('closeSettingsBtn').onclick = () => modal.classList.add('hidden');
-  document.getElementById('doneSettingsBtn').onclick = () => {
+  });
+  document.getElementById('lenInput').addEventListener('input', e => { document.getElementById('lenVal').textContent = e.target.value; });
+  document.getElementById('volMultInput').addEventListener('input', e => { document.getElementById('volMultVal').textContent = `${Number(e.target.value).toFixed(2)}×`; });
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => modal.classList.add('hidden'));
+  document.getElementById('doneSettingsBtn').addEventListener('click', () => {
     state.dmiLen = Number(document.getElementById('lenInput').value);
     state.volMult = Number(document.getElementById('volMultInput').value);
     state.threshold = Number(document.getElementById('thSel').value);
@@ -1570,11 +2052,12 @@
     localStorage.setItem('dmi_show_walls', state.showWalls);
     state.symbols.forEach(recomputeEntry);
     rebuildAlerts();
+    lastStackSig = ''; lastAlertsSig = ''; lastScanSig = '';
     modal.classList.add('hidden');
-    renderAll();
-  };
+    renderAll(true);
+  });
 
-  document.getElementById('addForm').onsubmit = async e => {
+  document.getElementById('addForm').addEventListener('submit', async e => {
     e.preventDefault();
     const inp = document.getElementById('addInput');
     const sym = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1593,36 +2076,67 @@
       }
       inp.value = '';
       state.symbol = sym;
+      lastPairSig = ''; lastStackSig = ''; lastScanSig = '';
       rebuildAlerts();
-      renderAll();
+      renderAll(true);
     } catch (err) {
       alert(`Could not load ${sym}: ${err.message}`);
     } finally { inp.disabled = false; }
-  };
+  });
 
   const bindTouch = id => {
     const cv = document.getElementById(id);
+    const upd = () => measureCv(cv);
     const mv = e => {
       const entry = store.get(state.symbol);
       const bars = entry?.bars[state.tf]; if (!bars?.length) return;
-      const r = cv.getBoundingClientRect();
+      let m = cvMetrics.get(cv);
+      if (!m) m = upd();
       const cx = e.touches ? e.touches[0].clientX : e.clientX;
-      const ratio = (cx - r.left - 6) / Math.max(1, r.width - 70);
+      const ratio = (cx - m.left - 6) / Math.max(1, m.w - 70);
       const total = bars.length, count = Math.min(state.barsCount, total), start = total - count;
-      state.hoverIdx = ratio < 0 || ratio > 1 ? -1 : Math.min(total - 1, Math.max(start, start + Math.floor(ratio * count)));
-      drawCharts(entry);
+      const next = ratio < 0 || ratio > 1 ? -1 : Math.min(total - 1, Math.max(start, start + Math.floor(ratio * count)));
+      if (next === state.hoverIdx) return;
+      state.hoverIdx = next;
+      scheduleChartDraw();
     };
-    cv.addEventListener('mousemove', mv);
+    cv.addEventListener('pointerenter', upd, { passive: true });
+    cv.addEventListener('touchstart', upd, { passive: true });
+    cv.addEventListener('mousemove', mv, { passive: true });
     cv.addEventListener('touchmove', mv, { passive: true });
-    cv.addEventListener('mouseleave', () => { state.hoverIdx = -1; drawCharts(store.get(state.symbol)); });
+    cv.addEventListener('mouseleave', () => {
+      if (state.hoverIdx === -1) return;
+      state.hoverIdx = -1;
+      scheduleChartDraw();
+    }, { passive: true });
   };
   bindTouch('priceCv');
   bindTouch('dmiCv');
-  window.addEventListener('resize', renderAll);
+
+  window.addEventListener('resize', () => {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      clearMetrics();
+      const entry = store.get(state.symbol);
+      if (state.tab === 'chart' && entry) drawCharts(entry, true);
+      else if (state.tab === 'stack') { lastStackSig = ''; renderAll(true); }
+    });
+  }, { passive: true });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && dirtyAll) {
+      dirtyAll = false;
+      scheduleRender(true);
+    }
+  });
 
   const savedTheme = localStorage.getItem('dmi_theme');
-  if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.setAttribute('data-theme', savedTheme);
-  renderAll();
+  const initialTheme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
+  document.documentElement.setAttribute('data-theme', initialTheme);
+  syncThemeMeta(initialTheme);
+  invalidatePalette();
+  renderAll(true);
   bootLive();
 })();
 </script>
