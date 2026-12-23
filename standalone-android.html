@@ -626,6 +626,101 @@
     }
     .alert-item.wall { border-left: 3px solid var(--warn); background: linear-gradient(90deg, var(--warn-soft), var(--surface-2)); }
     .alert-item:active { border-color: var(--cyan); }
+
+    /* Presets & Favorites */
+    .preset-bar {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    .preset-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .preset-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2-grad);
+      color: var(--fg-silver);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px; font-weight: 700;
+      font-family: ui-monospace, monospace;
+      cursor: pointer;
+      box-shadow: var(--specular-soft);
+      transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .preset-btn:active { transform: scale(0.95); }
+    .preset-btn.active {
+      background: linear-gradient(180deg, #c4b5fd, #8b5cf6);
+      color: #09061a;
+      border-color: #ddd6fe;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 4px 12px rgba(167, 139, 250, 0.34);
+    }
+    .zoom-reset-btn {
+      border: 1px solid color-mix(in srgb, var(--cyan) 55%, var(--border));
+      background: var(--cyan-soft);
+      color: var(--cyan);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 10.5px; font-weight: 800;
+      font-family: ui-monospace, monospace;
+      cursor: pointer;
+    }
+    .star-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; line-height: 1; padding: 0 2px;
+      color: var(--muted); cursor: pointer;
+      transition: transform 0.12s ease, color 0.12s ease;
+    }
+    .star-btn:hover, .star-btn.on { color: var(--warn); text-shadow: 0 0 8px var(--warn-glow); }
+    .star-btn:active { transform: scale(1.25); }
+    .pair-pill.fav { border-color: color-mix(in srgb, var(--warn) 50%, var(--border)); }
+
+    /* Non-Greedy Spread-Target Exit Tracker */
+    .tp-box {
+      margin-top: 9px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      background: var(--surface-2-grad);
+      border: 1px solid var(--border);
+      box-shadow: var(--specular-soft);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .tp-box.ready {
+      border-color: color-mix(in srgb, var(--warn) 82%, var(--border));
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.18), rgba(16, 242, 150, 0.12), var(--surface-2));
+      box-shadow: var(--specular-soft), 0 0 18px rgba(251, 191, 36, 0.24);
+    }
+    .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .tp-title { font-family: ui-monospace, monospace; font-size: 11.5px; font-weight: 800; color: var(--fg); display: flex; align-items: center; gap: 6px; }
+    .tp-target-inp {
+      width: 52px; padding: 2px 5px; min-height: 24px;
+      border-radius: 6px; border: 1px solid var(--border-strong);
+      background: var(--surface); color: var(--warn);
+      font-family: ui-monospace, monospace; font-size: 11.5px; font-weight: 800; text-align: center;
+    }
+    .tp-track {
+      height: 9px; border-radius: 99px; background: var(--track);
+      border: 1px solid var(--border-strong); overflow: hidden;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+    .tp-fill { height: 100%; border-radius: 99px; background: var(--accent-grad); transition: width 0.18s ease-out; }
+    .tp-fill.ready { background: var(--warn-grad); box-shadow: 0 0 10px var(--warn-glow); }
+    .tp-sub { font-size: 10.5px; color: var(--muted); font-family: ui-monospace, monospace; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+
+    /* Quick Risk / R:R Calculator */
+    .risk-card {
+      border-top: 2px solid var(--teal);
+      box-shadow: var(--specular), var(--shadow-card), 0 0 20px rgba(45, 212, 191, 0.08);
+    }
+    .risk-inputs {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px;
+    }
+    @media (min-width: 520px) { .risk-inputs { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+    .risk-field { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    .risk-field input, .risk-field select {
+      width: 100%; min-height: 32px; padding: 4px 7px; font-size: 12px;
+      border-radius: 8px; border: 1px solid var(--border-strong);
+      background: var(--surface-2); color: var(--fg);
+      font-family: ui-monospace, monospace; font-weight: 700;
+    }
+    .risk-field input:focus, .risk-field select:focus { outline: none; border-color: var(--teal); }
   </style>
 </head>
 <body>
@@ -659,6 +754,15 @@
       </div>
     </div>
 
+    <div class="preset-bar">
+      <div class="preset-group" aria-label="DMI Presets">
+        <button type="button" class="preset-btn" data-preset="fast">Fast 9</button>
+        <button type="button" class="preset-btn active" data-preset="std">Std 14</button>
+        <button type="button" class="preset-btn" data-preset="clean">Clean 21</button>
+      </div>
+      <span id="zoomHint" class="mono muted" style="font-size:10.5px;">Pinch / drag chart to zoom</span>
+    </div>
+
     <div id="pairRow" class="pair-row"></div>
 
     <!-- Active Ticker + 9-TF Alignment -->
@@ -686,9 +790,12 @@
     <main id="tab-chart" style="display:flex;flex-direction:column;gap:10px;">
       <div class="card chart-card">
         <div class="chart-bar">
-          <div class="seg">
-            <button id="modeMirror" class="active" type="button">Mirror (±DI)</button>
-            <button id="modeOverlay" type="button">Overlay</button>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div class="seg">
+              <button id="modeMirror" class="active" type="button">Mirror (±DI)</button>
+              <button id="modeOverlay" type="button">Overlay</button>
+            </div>
+            <button id="resetZoomBtn" class="zoom-reset-btn hidden" type="button">↺ Live</button>
           </div>
           <div id="readout" class="readout"></div>
         </div>
@@ -698,12 +805,12 @@
         </div>
         <div class="sep"></div>
         <div class="canvas-box">
-          <div class="canvas-lbl"><span id="dLbl">DMI MIRROR · NO ADX</span><span><span class="bull">+DI</span> <span class="bear">−DI</span></span></div>
+          <div class="canvas-lbl"><span id="dLbl">DMI MIRROR · NO ADX</span><span><span class="bull">+DI</span> <span class="bear">−DI</span> · <span class="warn">TP</span></span></div>
           <div class="cv-dmi"><canvas id="dmiCv"></canvas></div>
         </div>
       </div>
 
-      <!-- DMI Snapshot -->
+      <!-- DMI Snapshot + Non-Greedy Spread-Target Exit Tracker -->
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong id="snapDir" class="mono" style="font-size:16px;">—</strong>
@@ -718,6 +825,58 @@
           <div><div class="stat-k">+DI / −DI</div><div id="stDI" class="stat-v">—</div></div>
           <div><div class="stat-k">Net Spread</div><div id="stSpread" class="stat-v">—</div></div>
           <div><div class="stat-k">Last Flip</div><div id="stFlip" class="stat-v">—</div></div>
+        </div>
+
+        <div id="tpBox" class="tp-box">
+          <div class="tp-head">
+            <div class="tp-title">
+              <span>Spread Exit Target</span>
+              <input id="tpTargetInp" class="tp-target-inp" type="number" min="0.5" max="30" step="0.5" value="2" aria-label="Spread exit target" />
+            </div>
+            <span id="tpBadge" class="align-badge">TRACKING</span>
+          </div>
+          <div class="tp-track"><div id="tpFill" class="tp-fill" style="width:0%"></div></div>
+          <div class="tp-sub">
+            <span id="tpProgressText">|Spread| 0.0 / 2.0</span>
+            <span id="tpHintText">Enter on DMI signal · Close cleanly at target</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Risk / R:R Calculator -->
+      <div class="card risk-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong class="mono" style="font-size:13px;color:var(--teal);">Quick Risk / R:R Calculator</strong>
+          <span id="riskLiqRef" class="fp-tag warn">Liq Ref: —</span>
+        </div>
+        <div class="risk-inputs">
+          <label class="risk-field">Acct ($)
+            <input id="rAcct" type="number" min="10" step="50" value="1000" />
+          </label>
+          <label class="risk-field">Risk (%)
+            <input id="rPct" type="number" min="0.1" max="20" step="0.25" value="1" />
+          </label>
+          <label class="risk-field">Side
+            <select id="rSide">
+              <option value="auto">Auto (DMI)</option>
+              <option value="long">Long</option>
+              <option value="short">Short</option>
+            </select>
+          </label>
+          <label class="risk-field">Stop (%)
+            <input id="rSl" type="number" min="0.2" max="25" step="0.25" value="1.5" />
+          </label>
+          <label class="risk-field">Target R:R
+            <input id="rRR" type="number" min="0.5" max="10" step="0.5" value="2" />
+          </label>
+        </div>
+        <div class="stats">
+          <div><div class="stat-k">Entry (Live)</div><div id="roEntry" class="stat-v">—</div></div>
+          <div><div class="stat-k">Stop-Loss</div><div id="roSL" class="stat-v bear">—</div></div>
+          <div><div class="stat-k">Take-Profit</div><div id="roTP" class="stat-v bull">—</div></div>
+          <div><div class="stat-k">Pos Size</div><div id="roSize" class="stat-v">—</div></div>
+          <div><div class="stat-k">Max Risk</div><div id="roRisk" class="stat-v bear">—</div></div>
+          <div><div class="stat-k">Est. Profit</div><div id="roProfit" class="stat-v bull">—</div></div>
         </div>
       </div>
 
@@ -937,10 +1096,18 @@
 
   const DEFAULT_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT'];
   const savedSyms = JSON.parse(localStorage.getItem('dmi_bybit_syms') || 'null');
+  const savedFavs = JSON.parse(localStorage.getItem('dmi_favs') || '[]');
+  const savedRisk = JSON.parse(localStorage.getItem('dmi_risk') || 'null');
+  const DMI_PRESETS = {
+    fast: { len: 9, threshold: 0, rule: 'cross' },
+    std: { len: 14, threshold: 0, rule: 'cross' },
+    clean: { len: 21, threshold: 2, rule: 'mirror_sync' }
+  };
   const state = {
     mode: 'connecting',
     restBase: REST_ENDPOINTS[0],
     symbols: Array.isArray(savedSyms) && savedSyms.length ? savedSyms : [...DEFAULT_SYMBOLS],
+    favs: Array.isArray(savedFavs) ? savedFavs : [],
     symbol: null,
     tf: '4h',
     tab: 'chart',
@@ -950,7 +1117,12 @@
     threshold: Number(localStorage.getItem('dmi_th') || 0),
     rule: localStorage.getItem('dmi_rule') || 'cross',
     showWalls: localStorage.getItem('dmi_show_walls') !== 'false',
+    spreadTarget: Math.max(0.5, Number(localStorage.getItem('dmi_spread_tp') || 2)),
+    risk: savedRisk && typeof savedRisk === 'object'
+      ? { acct: Number(savedRisk.acct) || 1000, pct: Number(savedRisk.pct) || 1, slPct: Number(savedRisk.slPct) || 1.5, rr: Number(savedRisk.rr) || 2, side: savedRisk.side || 'auto' }
+      : { acct: 1000, pct: 1, slPct: 1.5, rr: 2, side: 'auto' },
     barsCount: 80,
+    panOffset: 0,
     hoverIdx: -1,
     alertTf: 'all',
     feedMode: 'flips',   // 'flips' | 'walls'
@@ -1671,7 +1843,13 @@
     const ab = entry.abs[state.tf];
     if (!bars.length || !d) return;
     const c = colors();
-    const total = bars.length, count = Math.min(state.barsCount, total), start = total - count;
+    const total = bars.length, count = Math.max(20, Math.min(state.barsCount, total));
+    const maxPan = Math.max(0, total - count);
+    if (state.panOffset > maxPan) state.panOffset = maxPan;
+    if (state.panOffset < 0) state.panOffset = 0;
+    const end = total - state.panOffset, start = end - count;
+    const rzb = document.getElementById('resetZoomBtn');
+    if (rzb) rzb.classList.toggle('hidden', state.panOffset === 0 && state.barsCount === 80);
     const padL = 6, padR = 64, padT = 10, padB = 18;
 
     // Price + Volume + ◆ Absorption canvas
@@ -1680,7 +1858,7 @@
     const volH = state.showWalls ? 42 : 0;
     const ph = pc.h - padT - padB - volH;
     let lo = Infinity, hi = -Infinity, maxV = 1;
-    for (let i = start; i < total; i++) {
+    for (let i = start; i < end; i++) {
       const bi = bars[i];
       if (bi.l < lo) lo = bi.l;
       if (bi.h > hi) hi = bi.h;
@@ -1709,15 +1887,16 @@
     const lastBar = bars[total - 1];
     const lastY = Math.round(yP(lastBar.c)) + 0.5;
     pc.ctx.save();
-    pc.ctx.setLineDash([3, 3]);
+    pc.ctx.setLineDash([4, 3]);
     pc.ctx.strokeStyle = lastBar.c >= lastBar.o ? c.bullDash : c.bearDash;
+    pc.ctx.lineWidth = 1.2;
     pc.ctx.beginPath(); pc.ctx.moveTo(padL, lastY); pc.ctx.lineTo(pc.w - padR, lastY); pc.ctx.stroke();
     pc.ctx.restore();
 
     const bw = Math.max(2, Math.min(9, (pw / count) * 0.62));
     if (state.showWalls) {
       const vBase = pc.h - padB;
-      for (let i = start; i < total; i++) {
+      for (let i = start; i < end; i++) {
         const b = bars[i], x = xP(i);
         const vh = Math.max(1.5, (b.v / maxV) * (volH - 4));
         const isWall = ab?.kind[i] && ab.kind[i] !== 'EXPANSION';
@@ -1726,7 +1905,7 @@
       }
     }
 
-    for (let i = start; i < total; i++) {
+    for (let i = start; i < end; i++) {
       const b = bars[i], x = xP(i), col = b.c >= b.o ? c.bull : c.bear;
       pc.ctx.strokeStyle = col; pc.ctx.lineWidth = 1;
       pc.ctx.beginPath(); pc.ctx.moveTo(x, yP(b.h)); pc.ctx.lineTo(x, yP(b.l)); pc.ctx.stroke();
@@ -1752,15 +1931,19 @@
       }
     }
 
-    // Last price pill on silver axis
+    // Last price pill with subtle glow halo
     const pillY = Math.max(padT + 8, Math.min(padT + ph - 8, lastY));
+    pc.ctx.save();
+    pc.ctx.shadowColor = lastBar.c >= lastBar.o ? c.bull : c.bear;
+    pc.ctx.shadowBlur = 10;
     pc.ctx.fillStyle = c.pillBg;
-    pc.ctx.strokeStyle = lastBar.c >= lastBar.o ? c.bullDash : c.bearDash;
-    pc.ctx.lineWidth = 1;
+    pc.ctx.strokeStyle = lastBar.c >= lastBar.o ? c.bull : c.bear;
+    pc.ctx.lineWidth = 1.2;
     pc.ctx.beginPath();
     if (pc.ctx.roundRect) pc.ctx.roundRect(pc.w - padR + 2, pillY - 8, padR - 4, 16, 4);
     else pc.ctx.rect(pc.w - padR + 2, pillY - 8, padR - 4, 16);
     pc.ctx.fill(); pc.ctx.stroke();
+    pc.ctx.restore();
     pc.ctx.fillStyle = lastBar.c >= lastBar.o ? c.bull : c.bear;
     pc.ctx.fillText(fmtP(lastBar.c), pc.w - padR + 5, pillY + 0.5);
 
@@ -1769,7 +1952,7 @@
     const dw = dc.w - padL - padR, dh = dc.h - padT - padB;
     const isM = state.chartMode === 'mirror';
     let maxDI = 45;
-    for (let i = start; i < total; i++) {
+    for (let i = start; i < end; i++) {
       if (d.plusDI[i] > maxDI) maxDI = d.plusDI[i];
       if (d.minusDI[i] > maxDI) maxDI = d.minusDI[i];
     }
@@ -1789,11 +1972,32 @@
     }
 
     const zY = yD(0);
+    // ±TP dashed lines for non-greedy spread target on Mirror chart
+    if (isM && state.spreadTarget > 0) {
+      const tp = state.spreadTarget;
+      dc.ctx.save();
+      dc.ctx.setLineDash([4, 4]);
+      dc.ctx.strokeStyle = c.warn;
+      dc.ctx.globalAlpha = 0.65;
+      dc.ctx.lineWidth = 1;
+      const yp = Math.round(yD(tp)) + 0.5, ym = Math.round(yD(-tp)) + 0.5;
+      dc.ctx.beginPath();
+      dc.ctx.moveTo(padL, yp); dc.ctx.lineTo(dc.w - padR, yp);
+      dc.ctx.moveTo(padL, ym); dc.ctx.lineTo(dc.w - padR, ym);
+      dc.ctx.stroke();
+      dc.ctx.fillStyle = c.warn;
+      dc.ctx.globalAlpha = 0.9;
+      dc.ctx.font = '9.5px ui-monospace, monospace';
+      dc.ctx.fillText(`TP ±${tp}`, padL + 4, yp - 7);
+      dc.ctx.restore();
+      dc.ctx.font = '11px ui-monospace, monospace';
+    }
+
     if (isM) {
       const fillSide = (arr, sign, gTop, gBot) => {
         dc.ctx.beginPath();
         let ok = false, lastX = padL;
-        for (let i = start; i < total; i++) {
+        for (let i = start; i < end; i++) {
           if (arr[i] == null) continue;
           const x = xD(i), y = yD(sign * arr[i]);
           if (!ok) { dc.ctx.moveTo(x, zY); dc.ctx.lineTo(x, y); ok = true; } else dc.ctx.lineTo(x, y);
@@ -1810,35 +2014,55 @@
       fillSide(d.minusDI, -1, c.bearFillZero, c.bearFillBot);
 
       const spW = Math.max(1.5, (dw / count) * 0.45);
-      for (let i = start; i < total; i++) {
+      for (let i = start; i < end; i++) {
         const sp = d.spread[i]; if (sp == null) continue;
         dc.ctx.fillStyle = sp >= 0 ? c.bullHist : c.bearHist;
         const y = yD(sp);
         dc.ctx.fillRect(xD(i) - spW/2, Math.min(y, zY), spW, Math.abs(y - zY));
       }
+    } else {
+      // Glowing crossover ribbon fill between +DI and −DI in Overlay mode
+      for (let i = start + 1; i < end; i++) {
+        const p0 = d.plusDI[i - 1], m0 = d.minusDI[i - 1], p1 = d.plusDI[i], m1 = d.minusDI[i];
+        if (p0 == null || m0 == null || p1 == null || m1 == null) continue;
+        dc.ctx.fillStyle = p1 >= m1 ? c.bullVol : c.bearVol;
+        dc.ctx.beginPath();
+        dc.ctx.moveTo(xD(i - 1), yD(p0));
+        dc.ctx.lineTo(xD(i), yD(p1));
+        dc.ctx.lineTo(xD(i), yD(m1));
+        dc.ctx.lineTo(xD(i - 1), yD(m0));
+        dc.ctx.closePath();
+        dc.ctx.fill();
+      }
     }
     const line = (arr, sign, col, lw) => {
       dc.ctx.beginPath(); let ok = false;
-      for (let i = start; i < total; i++) {
+      for (let i = start; i < end; i++) {
         if (arr[i] == null) continue;
         const x = xD(i), y = yD(sign * arr[i]);
         if (!ok) { dc.ctx.moveTo(x, y); ok = true; } else dc.ctx.lineTo(x, y);
       }
       dc.ctx.strokeStyle = col; dc.ctx.lineWidth = lw; dc.ctx.lineJoin = 'round'; dc.ctx.stroke();
     };
-    line(d.plusDI, 1, c.bull, 2);
-    line(d.minusDI, isM ? -1 : 1, c.bear, 2);
-    if (isM) line(d.spread, 1, c.accentLine, 1.45);
+    line(d.plusDI, 1, c.bull, 2.1);
+    line(d.minusDI, isM ? -1 : 1, c.bear, 2.1);
+    if (isM) {
+      dc.ctx.save();
+      dc.ctx.shadowColor = c.accentLine;
+      dc.ctx.shadowBlur = 5;
+      line(d.spread, 1, c.accentLine, 1.6);
+      dc.ctx.restore();
+    }
 
-    for (let i = start; i < total; i++) {
+    for (let i = start; i < end; i++) {
       if (!d.flip[i]) continue;
       dc.ctx.fillStyle = d.flip[i] === 1 ? c.bull : c.bear;
-      dc.ctx.beginPath(); dc.ctx.arc(xD(i), isM ? zY : yD((d.plusDI[i]+d.minusDI[i])/2), 4, 0, Math.PI*2); dc.ctx.fill();
+      dc.ctx.beginPath(); dc.ctx.arc(xD(i), isM ? zY : yD((d.plusDI[i]+d.minusDI[i])/2), 4.2, 0, Math.PI*2); dc.ctx.fill();
       dc.ctx.strokeStyle = c.bg; dc.ctx.lineWidth = 1.4; dc.ctx.stroke();
     }
 
-    const rIdx = state.hoverIdx >= start && state.hoverIdx < total ? state.hoverIdx : total - 1;
-    if (state.hoverIdx >= start && state.hoverIdx < total) {
+    const rIdx = state.hoverIdx >= start && state.hoverIdx < end ? state.hoverIdx : end - 1;
+    if (state.hoverIdx >= start && state.hoverIdx < end) {
       const hx = Math.round(xP(rIdx)) + 0.5;
       [pc, dc].forEach(obj => {
         obj.ctx.save(); obj.ctx.setLineDash([3,3]); obj.ctx.strokeStyle = c.cross;
@@ -1905,16 +2129,27 @@
     ['chart','stack','scanner','footprint','alerts'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', state.tab !== t));
     document.getElementById('mtfCard').classList.toggle('hidden', state.tab === 'scanner' || state.tab === 'alerts' || state.tab === 'footprint');
 
-    // Pair strip (in-place patching preserves horizontal scroll & prevents tap drops)
+    // Active DMI preset highlight
+    document.querySelectorAll('.preset-btn').forEach(b => {
+      const p = DMI_PRESETS[b.dataset.preset];
+      b.classList.toggle('active', Boolean(p && p.len === state.dmiLen && p.threshold === state.threshold && p.rule === state.rule));
+    });
+
+    // Pair strip (starred favorites pinned first; in-place patching preserves scroll)
     const pr = document.getElementById('pairRow');
-    const pSig = state.symbols.join(',');
+    const orderedSyms = [...state.symbols].sort((a, b) => {
+      const af = state.favs.includes(a) ? 0 : 1, bf = state.favs.includes(b) ? 0 : 1;
+      return af - bf;
+    });
+    const pSig = orderedSyms.map(s => (state.favs.includes(s) ? '*' : '') + s).join(',');
     if (pSig !== lastPairSig) {
       lastPairSig = pSig;
-      pr.innerHTML = state.symbols.map(sym =>
-        `<button type="button" class="pair-pill" data-sym="${esc(sym)}"><span class="pdot"></span><span>${esc(sym.replace('USDT',''))}</span><span class="warn" data-w></span><span class="muted mono" data-sc></span></button>`
-      ).join('');
+      pr.innerHTML = orderedSyms.map(sym => {
+        const isFav = state.favs.includes(sym);
+        return `<button type="button" class="pair-pill${isFav ? ' fav' : ''}" data-sym="${esc(sym)}"><span class="star-btn${isFav ? ' on' : ''}" data-star="${esc(sym)}" title="Pin favorite">${isFav ? '★' : '☆'}</span><span class="pdot"></span><span>${esc(sym.replace('USDT',''))}</span><span class="warn" data-w></span><span class="muted mono" data-sc></span></button>`;
+      }).join('');
     }
-    state.symbols.forEach((sym, i) => {
+    orderedSyms.forEach((sym, i) => {
       const btn = pr.children[i]; if (!btn) return;
       const e = store.get(sym);
       const cls = e?.align?.bias === 'LONG' ? 'bull' : e?.align?.bias === 'SHORT' ? 'bear' : '';
@@ -1998,6 +2233,53 @@
         document.getElementById('stDI').innerHTML = `<span class="bull">${d.p.toFixed(1)}</span> / <span class="bear">${d.m.toFixed(1)}</span>`;
         document.getElementById('stSpread').innerHTML = `<span class="${d.sp>=0?'bull':'bear'}">${fmtS(d.sp, 1)}</span>`;
         document.getElementById('stFlip').textContent = d.bsf < 999 ? `${d.lastFlipDir===1?'L':'S'} · ${d.bsf}b ago` : 'None';
+
+        // Non-Greedy Spread-Target Exit Tracker (default 2.0)
+        const tgt = Math.max(0.5, Number(state.spreadTarget) || 2);
+        const absSp = Math.abs(d.sp);
+        const hit = absSp >= tgt;
+        const pct = Math.min(100, (absSp / tgt) * 100);
+        const tpBox = document.getElementById('tpBox');
+        const tpBadge = document.getElementById('tpBadge');
+        const tpFill = document.getElementById('tpFill');
+        const tpInp = document.getElementById('tpTargetInp');
+        if (document.activeElement !== tpInp) tpInp.value = String(tgt);
+        tpBox.classList.toggle('ready', hit);
+        tpFill.classList.toggle('ready', hit);
+        tpFill.style.width = `${pct.toFixed(1)}%`;
+        tpBadge.textContent = hit ? 'CLOSE NOW ✓' : d.dir !== 0 ? `${Math.round(pct)}% TO EXIT` : 'WAITING';
+        tpBadge.className = `align-badge ${hit ? 'warn' : (d.dir === 1 ? 'bull' : d.dir === -1 ? 'bear' : '')}`;
+        document.getElementById('tpProgressText').innerHTML = `|Spread| <strong class="${hit ? 'warn' : (d.sp >= 0 ? 'bull' : 'bear')}">${absSp.toFixed(2)}</strong> / ${tgt.toFixed(1)}`;
+        document.getElementById('tpHintText').textContent = hit
+          ? `Target ${tgt.toFixed(1)} hit — lock it in, stay disciplined`
+          : `${(tgt - absSp).toFixed(2)} spread left until clean exit`;
+      }
+
+      // Quick Risk / R:R Calculator tied to live price & nearest est. liquidation band
+      const liveP = Number(entry.ticker?.last || entry.bars[state.tf]?.at(-1)?.c || 0);
+      if (liveP > 0) {
+        const r = state.risk;
+        const side = r.side === 'auto' ? (d?.dir === -1 ? 'short' : 'long') : r.side;
+        const riskUsd = (r.acct * r.pct) / 100;
+        const slDist = (liveP * r.slPct) / 100;
+        const slPrice = side === 'long' ? liveP - slDist : liveP + slDist;
+        const tpPrice = side === 'long' ? liveP + slDist * r.rr : liveP - slDist * r.rr;
+        const posQty = slDist > 0 ? riskUsd / slDist : 0;
+        const posUsd = posQty * liveP;
+        const estProfit = riskUsd * r.rr;
+
+        document.getElementById('roEntry').innerHTML = `<span class="${side === 'long' ? 'bull' : 'bear'}">$${fmtP(liveP)}</span>`;
+        document.getElementById('roSL').textContent = `$${fmtP(slPrice)}`;
+        document.getElementById('roTP').textContent = `$${fmtP(tpPrice)}`;
+        document.getElementById('roSize').textContent = posUsd >= 1000 ? `$${posUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : `$${posUsd.toFixed(0)}`;
+        document.getElementById('roRisk').textContent = `-$${riskUsd.toFixed(2)}`;
+        document.getElementById('roProfit').textContent = `+$${estProfit.toFixed(2)}`;
+
+        // Nearest estimated liquidation band (~100x=0.9%, 50x=1.8%, 25x=3.8%)
+        const lev = Math.min(100, Math.max(5, Math.round(100 / Math.max(1, r.slPct * 1.1))));
+        const bandPct = (0.9 / lev) * 100;
+        const liqPrice = side === 'long' ? liveP * (1 - bandPct / 100) : liveP * (1 + bandPct / 100);
+        document.getElementById('riskLiqRef').textContent = `${side.toUpperCase()} · ~${lev}× Liq $${fmtP(liqPrice)}`;
       }
       if (ab) {
         const v = oiVerdict(ab.recentKind, entry.oiHist?.chg4h);
@@ -2193,17 +2475,79 @@
   }));
 
   document.getElementById('pairRow').addEventListener('click', e => {
+    const star = e.target.closest('[data-star]');
+    if (star) {
+      e.stopPropagation();
+      const s = star.dataset.star;
+      const idx = state.favs.indexOf(s);
+      if (idx >= 0) state.favs.splice(idx, 1);
+      else state.favs.push(s);
+      localStorage.setItem('dmi_favs', JSON.stringify(state.favs));
+      lastPairSig = '';
+      renderAll(false);
+      return;
+    }
     const b = e.target.closest('[data-sym]');
     if (!b || b.dataset.sym === state.symbol) return;
-    state.symbol = b.dataset.sym; state.hoverIdx = -1; lastStackSig = '';
+    state.symbol = b.dataset.sym; state.hoverIdx = -1; state.panOffset = 0; lastStackSig = '';
     if (state.tab === 'footprint' && state.mode === 'live') refreshFootprint(state.symbol).then(() => scheduleRender(true));
     renderAll(true);
+  });
+
+  document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => {
+    const p = DMI_PRESETS[b.dataset.preset];
+    if (!p) return;
+    state.dmiLen = p.len;
+    state.threshold = p.threshold;
+    state.rule = p.rule;
+    localStorage.setItem('dmi_len', state.dmiLen);
+    localStorage.setItem('dmi_th', state.threshold);
+    localStorage.setItem('dmi_rule', state.rule);
+    state.symbols.forEach(recomputeEntry);
+    rebuildAlerts();
+    lastStackSig = ''; lastAlertsSig = ''; lastScanSig = '';
+    renderAll(true);
+  }));
+
+  document.getElementById('resetZoomBtn').addEventListener('click', () => {
+    state.barsCount = 80;
+    state.panOffset = 0;
+    state.hoverIdx = -1;
+    scheduleChartDraw();
+  });
+
+  document.getElementById('tpTargetInp').addEventListener('input', e => {
+    const v = Number(e.target.value);
+    if (!Number.isFinite(v) || v < 0.5) return;
+    state.spreadTarget = Math.min(30, v);
+    localStorage.setItem('dmi_spread_tp', String(state.spreadTarget));
+    renderAll(false);
+  });
+
+  // Hydrate & wire Quick Risk / R:R Calculator
+  document.getElementById('rAcct').value = state.risk.acct;
+  document.getElementById('rPct').value = state.risk.pct;
+  document.getElementById('rSide').value = state.risk.side;
+  document.getElementById('rSl').value = state.risk.slPct;
+  document.getElementById('rRR').value = state.risk.rr;
+  ['rAcct','rPct','rSide','rSl','rRR'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      state.risk = {
+        acct: Math.max(1, Number(document.getElementById('rAcct').value) || 1000),
+        pct: Math.max(0.1, Math.min(50, Number(document.getElementById('rPct').value) || 1)),
+        side: document.getElementById('rSide').value || 'auto',
+        slPct: Math.max(0.1, Math.min(50, Number(document.getElementById('rSl').value) || 1.5)),
+        rr: Math.max(0.25, Math.min(20, Number(document.getElementById('rRR').value) || 2))
+      };
+      localStorage.setItem('dmi_risk', JSON.stringify(state.risk));
+      renderAll(false);
+    });
   });
 
   document.getElementById('tfGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-tf]');
     if (!b || b.dataset.tf === state.tf) return;
-    state.tf = b.dataset.tf; state.hoverIdx = -1;
+    state.tf = b.dataset.tf; state.hoverIdx = -1; state.panOffset = 0;
     renderAll(false);
   });
 
@@ -2312,25 +2656,70 @@
   const bindTouch = id => {
     const cv = document.getElementById(id);
     const upd = () => measureCv(cv);
+    let dragging = false, startX = 0, startPan = 0, pinchDist = 0, pinchBars = 80;
     const mv = e => {
       const entry = store.get(state.symbol);
       const bars = entry?.bars[state.tf]; if (!bars?.length) return;
       let m = cvMetrics.get(cv);
       if (!m) m = upd();
+      if (e.touches && e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        if (pinchDist > 0) {
+          const next = Math.max(20, Math.min(bars.length, Math.round(pinchBars * (pinchDist / dist))));
+          if (next !== state.barsCount) { state.barsCount = next; scheduleChartDraw(); }
+        }
+        return;
+      }
       const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      if (dragging) {
+        const pxPerBar = Math.max(1, (m.w - 70) / Math.max(1, state.barsCount));
+        const deltaBars = Math.round((cx - startX) / pxPerBar);
+        const maxPan = Math.max(0, bars.length - Math.max(20, Math.min(state.barsCount, bars.length)));
+        const nextPan = Math.max(0, Math.min(maxPan, startPan + deltaBars));
+        if (nextPan !== state.panOffset) { state.panOffset = nextPan; scheduleChartDraw(); }
+        return;
+      }
       const ratio = (cx - m.left - 6) / Math.max(1, m.w - 70);
-      const total = bars.length, count = Math.min(state.barsCount, total), start = total - count;
-      const next = ratio < 0 || ratio > 1 ? -1 : Math.min(total - 1, Math.max(start, start + Math.floor(ratio * count)));
+      const total = bars.length, count = Math.max(20, Math.min(state.barsCount, total));
+      const end = total - state.panOffset, start = end - count;
+      const next = ratio < 0 || ratio > 1 ? -1 : Math.min(end - 1, Math.max(start, start + Math.floor(ratio * count)));
       if (next === state.hoverIdx) return;
       state.hoverIdx = next;
       scheduleChartDraw();
     };
     cv.addEventListener('pointerenter', upd, { passive: true });
-    cv.addEventListener('touchstart', upd, { passive: true });
+    cv.addEventListener('mousedown', e => { upd(); dragging = true; startX = e.clientX; startPan = state.panOffset; });
+    window.addEventListener('mouseup', () => { dragging = false; });
+    cv.addEventListener('touchstart', e => {
+      upd();
+      if (e.touches.length === 2) {
+        pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        pinchBars = state.barsCount;
+      } else if (e.touches.length === 1) {
+        startX = e.touches[0].clientX;
+        startPan = state.panOffset;
+        dragging = true;
+      }
+    }, { passive: true });
+    cv.addEventListener('touchend', () => { dragging = false; pinchDist = 0; }, { passive: true });
     cv.addEventListener('mousemove', mv, { passive: true });
     cv.addEventListener('touchmove', mv, { passive: true });
+    cv.addEventListener('wheel', e => {
+      const entry = store.get(state.symbol);
+      const bars = entry?.bars[state.tf]; if (!bars?.length) return;
+      e.preventDefault();
+      const step = Math.max(4, Math.round(state.barsCount * 0.14));
+      const next = Math.max(20, Math.min(bars.length, state.barsCount + (e.deltaY > 0 ? step : -step)));
+      if (next !== state.barsCount) { state.barsCount = next; scheduleChartDraw(); }
+    }, { passive: false });
+    cv.addEventListener('dblclick', () => {
+      state.barsCount = 80; state.panOffset = 0; state.hoverIdx = -1;
+      scheduleChartDraw();
+    });
     cv.addEventListener('mouseleave', () => {
-      if (state.hoverIdx === -1) return;
+      if (dragging || state.hoverIdx === -1) return;
       state.hoverIdx = -1;
       scheduleChartDraw();
     }, { passive: true });
