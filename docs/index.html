@@ -721,6 +721,31 @@
       font-family: ui-monospace, monospace; font-weight: 700;
     }
     .risk-field input:focus, .risk-field select:focus { outline: none; border-color: var(--teal); }
+
+    .add-msg {
+      min-height: 16px;
+      font-size: 11px;
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      margin: -2px 0 8px;
+      color: var(--muted);
+    }
+    .add-msg.warn { color: var(--warn); }
+    .add-msg.bull { color: var(--bull); }
+    .add-msg.bear { color: var(--bear); }
+    .rm-coin-btn {
+      border: 1px solid color-mix(in srgb, var(--bear) 35%, transparent);
+      background: var(--bear-soft);
+      color: var(--bear);
+      border-radius: 6px;
+      width: 26px; height: 26px;
+      font-size: 13px; font-weight: 800; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.14s ease;
+    }
+    .rm-coin-btn:hover { background: var(--bear); color: #fff; }
+    .rm-coin-btn:active { transform: scale(0.9); }
   </style>
 </head>
 <body>
@@ -912,6 +937,7 @@
           <datalist id="perpList"></datalist>
           <button class="btn btn-primary" type="submit">+ Add</button>
         </form>
+        <div id="addMsg" class="add-msg" aria-live="polite"></div>
         <div class="filter-row">
           <button type="button" class="f-pill active" data-sfilt="all">All</button>
           <button type="button" class="f-pill" data-sfilt="wall">◆ Walls / Coil</button>
@@ -931,6 +957,7 @@
                 <th class="ctr">6h</th><th class="ctr">8h*</th><th class="ctr">12h</th>
                 <th class="ctr">1d</th><th class="ctr">3d*</th><th class="ctr">1w</th>
                 <th class="num">Align</th>
+                <th class="ctr" aria-label="Remove">×</th>
               </tr>
             </thead>
             <tbody id="scanBody"></tbody>
@@ -1097,6 +1124,12 @@
   const DEFAULT_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT'];
   const savedSyms = JSON.parse(localStorage.getItem('dmi_bybit_syms') || 'null');
   const savedFavs = JSON.parse(localStorage.getItem('dmi_favs') || '[]');
+  const dedupeSyms = arr => [...new Set((Array.isArray(arr) ? arr : []).map(s => String(s || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(s => s && s.endsWith('USDT')))];
+  const initialSyms = dedupeSyms(savedSyms);
+  if (Array.isArray(savedSyms) && initialSyms.length && initialSyms.length !== savedSyms.length) {
+    localStorage.setItem('dmi_bybit_syms', JSON.stringify(initialSyms));
+  }
+  const initialFavs = dedupeSyms(savedFavs);
   const savedRisk = JSON.parse(localStorage.getItem('dmi_risk') || 'null');
   const DMI_PRESETS = {
     fast: { len: 9, threshold: 0, rule: 'cross' },
@@ -1106,8 +1139,8 @@
   const state = {
     mode: 'connecting',
     restBase: REST_ENDPOINTS[0],
-    symbols: Array.isArray(savedSyms) && savedSyms.length ? savedSyms : [...DEFAULT_SYMBOLS],
-    favs: Array.isArray(savedFavs) ? savedFavs : [],
+    symbols: initialSyms.length ? initialSyms : [...DEFAULT_SYMBOLS],
+    favs: initialFavs,
     symbol: null,
     tf: '4h',
     tab: 'chart',
@@ -2364,8 +2397,9 @@
             return `<td class="ctr" style="padding:4px 2px;"><button class="cell-b ${d.dir===1?'bull':d.dir===-1?'bear':''} ${d.bsf<=2?'fresh':''}" data-os="${esc(e.symbol)}" data-ot="${tf.key}">${abt?.isHot?'◆':''}${d.bsf<=2?'★':''}${d.dir===1?'L':d.dir===-1?'S':'·'}</button></td>`;
           }).join('')}
           <td class="num ${e.align.bias==='LONG'?'bull':e.align.bias==='SHORT'?'bear':'muted'}"><strong>${e.align.score}/9</strong></td>
+          <td class="ctr" style="padding:4px 4px;"><button type="button" class="rm-coin-btn" data-rm="${esc(e.symbol)}" title="Remove ${esc(e.symbol)}" aria-label="Remove ${esc(e.symbol)}">×</button></td>
         </tr>`;
-      }).join('') : `<tr><td colspan="16" class="ctr muted" style="padding:18px;">No pairs match this filter.</td></tr>`;
+      }).join('') : `<tr><td colspan="17" class="ctr muted" style="padding:18px;">No pairs match this filter.</td></tr>`;
       if (sHtml !== lastScanSig) {
         lastScanSig = sHtml;
         document.getElementById('scanBody').innerHTML = sHtml;
@@ -2558,7 +2592,33 @@
     renderAll(true);
   });
 
+  const setAddMsg = (text, cls = '') => {
+    const el = document.getElementById('addMsg');
+    if (!el) return;
+    el.textContent = text;
+    el.className = cls ? `add-msg ${cls}` : 'add-msg';
+  };
+
   document.getElementById('scanBody').addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) {
+      e.stopPropagation();
+      const sym = rm.dataset.rm;
+      const before = state.symbols.length;
+      if (before <= 1) { setAddMsg('Keep at least 1 coin in your watchlist.', 'warn'); return; }
+      state.symbols = dedupeSyms(state.symbols.filter(s => s !== sym));
+      state.favs = state.favs.filter(s => s !== sym);
+      store.delete(sym);
+      localStorage.setItem('dmi_bybit_syms', JSON.stringify(state.symbols));
+      localStorage.setItem('dmi_favs', JSON.stringify(state.favs));
+      if (state.symbol === sym) { state.symbol = state.symbols[0]; state.hoverIdx = -1; state.panOffset = 0; }
+      if (state.mode === 'live') connectBybitWS();
+      lastPairSig = ''; lastStackSig = ''; lastScanSig = '';
+      rebuildAlerts();
+      setAddMsg(`Removed ${sym}.`, 'bear');
+      renderAll(true);
+      return;
+    }
     const b = e.target.closest('[data-os]');
     if (!b) return;
     state.symbol = b.dataset.os; state.tf = b.dataset.ot; state.tab = 'chart'; state.hoverIdx = -1; clearMetrics();
@@ -2626,30 +2686,57 @@
     renderAll(true);
   });
 
+  document.getElementById('addInput').addEventListener('input', e => {
+    const sym = e.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (sym && state.symbols.includes(sym)) {
+      setAddMsg(`Already added: ${sym}`, 'warn');
+    } else if (sym && sym.endsWith('USDT')) {
+      setAddMsg(`Ready to add ${sym}`, 'bull');
+    } else {
+      setAddMsg('');
+    }
+  });
+
   document.getElementById('addForm').addEventListener('submit', async e => {
     e.preventDefault();
     const inp = document.getElementById('addInput');
     const sym = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!sym || !sym.endsWith('USDT') || state.symbols.includes(sym)) return;
+    if (!sym || !sym.endsWith('USDT')) {
+      setAddMsg('Enter a valid USDT perp (e.g. SUIUSDT).', 'bear');
+      return;
+    }
+    if (state.symbols.includes(sym)) {
+      state.symbol = sym;
+      state.hoverIdx = -1; state.panOffset = 0;
+      setAddMsg(`${sym} is already in your watchlist.`, 'warn');
+      inp.value = '';
+      renderAll(false);
+      return;
+    }
     inp.disabled = true;
+    setAddMsg(`Loading ${sym}…`, '');
     try {
       if (state.mode === 'live') {
         await loadSymbolLive(sym);
         await refreshTickers();
-        state.symbols.push(sym);
+        if (!state.symbols.includes(sym)) state.symbols.push(sym);
+        state.symbols = dedupeSyms(state.symbols);
         localStorage.setItem('dmi_bybit_syms', JSON.stringify(state.symbols));
         connectBybitWS();
       } else {
-        state.symbols.push(sym);
+        if (!state.symbols.includes(sym)) state.symbols.push(sym);
+        state.symbols = dedupeSyms(state.symbols);
+        localStorage.setItem('dmi_bybit_syms', JSON.stringify(state.symbols));
         startDemo();
       }
       inp.value = '';
       state.symbol = sym;
       lastPairSig = ''; lastStackSig = ''; lastScanSig = '';
       rebuildAlerts();
+      setAddMsg(`Added ${sym} ✓`, 'bull');
       renderAll(true);
     } catch (err) {
-      alert(`Could not load ${sym}: ${err.message}`);
+      setAddMsg(`Could not load ${sym}: ${err.message}`, 'bear');
     } finally { inp.disabled = false; }
   });
 
